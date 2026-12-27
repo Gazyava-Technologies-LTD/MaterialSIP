@@ -7,6 +7,13 @@ MicroSIP2/
 .env.*
 *.pem
 *.key
+*.jks
+*.keystore
+android/key.properties
+android/keystore/
+android/local.properties
+android/.gradle/
+android/materialsip_android.iml
 
 # Flutter / Dart
 .dart_tool/

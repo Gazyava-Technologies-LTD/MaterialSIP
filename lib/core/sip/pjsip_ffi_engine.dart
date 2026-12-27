@@ -72,10 +72,15 @@ class PjsipFfiEngine implements SipEngine {
   /// Resolves candidate paths where the native SIP core shared library may live.
   static List<String> candidateLibraryPaths({
     bool? isWindowsOverride,
+    bool? isAndroidOverride,
     String? executablePath,
     String? currentDir,
   }) {
     final isWin = isWindowsOverride ?? Platform.isWindows;
+    final isAndroid = isAndroidOverride ?? Platform.isAndroid;
+    if (isAndroid) {
+      return const ['libmaterialsip_core.so'];
+    }
     final exeDir = p.dirname(executablePath ?? Platform.resolvedExecutable);
     final cwd = currentDir ?? Directory.current.path;
     if (isWin) {

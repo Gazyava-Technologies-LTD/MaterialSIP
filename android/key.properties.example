@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (ignored by Git) and fill in your values.
+# Or generate both the keystore and android/key.properties using:
+#   powershell -ExecutionPolicy Bypass -File scripts/create_android_keystore.ps1
+storeFile=keystore/release.jks
+storePassword=CHANGE_ME
+keyAlias=materialsip
+keyPassword=CHANGE_ME

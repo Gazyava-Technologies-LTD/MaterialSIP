@@ -108,3 +108,31 @@ nix develop
 ```
 
 В NixOS можно подключить `overlays.default` из flake и добавить `pkgs.materialsip` в `environment.systemPackages`.
+
+## Сборка под Android (`.apk` со сплитом по ABI)
+
+Требования: Flutter 3.50+, Android SDK (API 36), JDK 17/21.
+
+### 1. Подпись релизных сборок (локально, вне Git)
+Конфиг подписи читается из `android/key.properties` (игнорируется Git; шаблон — `android/key.properties.example`) либо из переменных окружения `MATERIALSIP_KEYSTORE_PATH`, `MATERIALSIP_KEYSTORE_PASSWORD`, `MATERIALSIP_KEY_ALIAS`, `MATERIALSIP_KEY_PASSWORD`.
+
+Создать новый локальный keystore (`android/keystore/release.jks`) и `android/key.properties`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\create_android_keystore.ps1
+```
+
+### 2. Сборка подписанных APK со сплитом по ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
+
+```powershell
+# Windows:
+powershell -ExecutionPolicy Bypass -File .\scripts\build_apk.ps1
+
+# Linux / macOS:
+./scripts/build_apk.sh
+```
+
+Итоговые файлы (`materialsip-1.0.0-android-arm64-v8a.apk`, `armeabi-v7a`, `x86_64` и `.sha256`) складываются в `dist/`.
+Также поддерживаются `-Universal` / `--universal` и `-AppBundle` / `--aab`.
+Нативные библиотеки PJSIP под Android (`libmaterialsip_core.so`) при размещении в `native/prebuilt/android/<abi>/` автоматически включаются Gradle в соответствующий ABI-пакет.
+

@@ -25,6 +25,12 @@ void main() {
     expect(linuxPaths.any((p) => p.contains('linux-arm64')), isTrue);
     expect(linuxPaths, contains('/usr/lib/materialsip/lib/libmaterialsip_core.so'));
     expect(linuxPaths, contains('libmaterialsip_core.so'));
+
+    final androidPaths = PjsipFfiEngine.candidateLibraryPaths(
+      isWindowsOverride: false,
+      isAndroidOverride: true,
+    );
+    expect(androidPaths, equals(const ['libmaterialsip_core.so']));
   });
 
   test('PjsipFfiEngine loads native core library and enumerates audio devices', () async {
