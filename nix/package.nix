@@ -117,7 +117,7 @@ EOF
 
   meta = {
     description = "Modern Material You (M3 Expressive) SIP softphone powered by PJSIP";
-    homepage = "https://github.com/Cybertveu/MaterialSIP";
+    homepage = "https://github.com/Gazyava-Technologies-LTD/MaterialSIP";
     license = lib.licenses.gpl2Plus;
     mainProgram = "materialsip";
     platforms = lib.platforms.linux;

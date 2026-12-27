@@ -38,7 +38,7 @@ stdenv.mkDerivation {
 
   meta = {
     description = "Native PJSIP (pjsua2) C-ABI shared library for MaterialSIP";
-    homepage = "https://github.com/Cybertveu/MaterialSIP";
+    homepage = "https://github.com/Gazyava-Technologies-LTD/MaterialSIP";
     license = lib.licenses.gpl2Plus;
     platforms = lib.platforms.linux;
   };

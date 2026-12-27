@@ -1,138 +1,92 @@
-# MaterialSIP
+<p align="center">
+  <img src="assets/icons/materialsip_1c_dark.svg" width="96" height="96" alt="MaterialSIP icon" />
+</p>
 
-Современный десктопный SIP-софтфон для Windows и Linux с интерфейсом **Material Design 3 / Material You (M3 Expressive)** по функциональному образцу **MicroSIP 3.23.11**.
+<h1 align="center">MaterialSIP</h1>
 
-## Возможности
-- **Ядро телефонии:** нативный **PJSIP 2.18 (`pjsua2`)** через `materialsip_core` (`materialsip_core.dll` на Windows / `libmaterialsip_core.so` на Linux) по Dart FFI с TLS (Windows Schannel / OpenSSL), SRTP, STUN/ICE, WASAPI / ALSA / PipeWire и аудиокодеками Opus/PCMA/PCMU/G.722 + встроенный **Demo-симулятор** для проверки всех сценариев без АТС.
-- **Управление вызовами:** исходящие и входящие звонки, мульти-линии, DTMF-клавиатура, удержание/возобновление, слепой и сопровождаемый перевод (Blind & Attended Transfer), конференция (объединение и разделение линий), запись разговоров.
-- **Мультиаккаунты и безопасность:** хранение аккаунтов, истории вызовов и контактов в локальной SQLite БД; на Windows пароли SIP-аккаунтов шифруются через **Windows DPAPI** (`CryptProtectData`), на Linux доступ к БД ограничен правами `0700`/`0600`.
-- **Material You / M3 Expressive:** динамическая палитра из системного акцента (или ручной выбор цвета), светлая и тёмная тема, варианты схемы (`Expressive`, `Vibrant`, `Tonal`, `Fidelity`), морфинг форм кнопок и адаптивный интерфейс (`Compact < 600` / `Medium 600–839` / `Expanded ≥ 840`).
-- **Интеграция с ОС:** на Windows — системный трей со сменой иконки по SIP-статусу и отдельное `always-on-top` окно входящего звонка; на Linux — GTK3-раннер, `.desktop`-интеграция (`sip:`/`sips:`/`tel:`) и AppStream метаданные.
-- **Локализация:** русский (`ru`), английский (`en`), латышский (`lv`) — автоопределение по системе и ручное переключение.
+<p align="center">
+  Material Design 3 / Material You SIP softphone powered by Flutter and native PJSIP (pjsua2).
+  <br />
+  <a href="README.ru.md">Русская версия</a> ·
+  <a href="docs/BUILDING.md">Building</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/SIP_CONFIGURATION.md">SIP configuration</a>
+</p>
 
-## Сборка под Windows (многопоточная)
+MaterialSIP is a cross-platform SIP softphone modeled on the feature set of MicroSIP 3.23.11, rebuilt with an adaptive Material Design 3 (M3 Expressive) interface and a native PJSIP 2.18 (`pjsua2`) telephony bridge over Dart FFI.
 
-Требования: Flutter 3.50+, Visual Studio (Desktop C++ + CMake + Ninja), Git.
+## Features
 
-### 1. Однократная сборка нативного ядра PJSIP (`materialsip_core.dll`)
-Собирается на всех доступных потоках CPU (`CMake + Ninja`) и кэшируется в `native/prebuilt/windows-x64/materialsip_core.dll`:
+- **Native SIP and media core:** PJSIP 2.18 (`pjsua2`) via a thin C-ABI shared library (`materialsip_core.dll` on Windows, `libmaterialsip_core.so` on Linux) supporting UDP, TCP, and TLS (Windows Schannel / OpenSSL), SRTP (SDES optional and mandatory), STUN/ICE, WASAPI / ALSA / PulseAudio / PipeWire, and Opus, PCMA, PCMU, and G.722 codecs.
+- **Built-in Demo simulator:** Exercise outbound calls, incoming call popups, registration errors, hold, transfer, conference, and audio level meters without connecting to a PBX.
+- **Call control:** Multi-line calls, DTMF keypad (with local ITU-T tones and keyboard input), hold/resume, blind and attended transfers, multi-party conference merge/split, call recording (WAV), live input/output audio level meters, and hangup confirmation tone.
+- **Accounts, history, and contacts:** Multiple SIP accounts with single-active switching, call log with SIP status details, and searchable contacts stored in local SQLite. Account passwords are encrypted with Windows DPAPI (`CryptProtectData`) on Windows, and database file permissions are restricted to `0700`/`0600` on Linux.
+- **Adaptive Material You UI:** Dynamic seed color from the Windows DWM accent (or manual seed), light/dark/system themes, four color scheme variants (`Expressive`, `Vibrant`, `Tonal`, `Fidelity`), shape-morphing controls, and responsive breakpoints (`Compact < 600 px`, `Medium 600-839 px`, `Expanded >= 840 px`, down to `340x560`).
+- **OS integration:** On Windows, a native Win32 system tray with live SIP status icons, minimize-to-tray, always-on-top, and a standalone themed incoming call popup. On Linux, a GTK3 runner with `.desktop` (`sip:`, `sips:`, `tel:`), AppStream metainfo, and hicolor SVG/PNG icons.
+- **Localization:** Russian (`ru`), English (`en`), and Latvian (`lv`), auto-detected from the OS or selectable in Settings.
+
+## Platform and package support
+
+| Target | Format / output | Native PJSIP status | Build command |
+| :--- | :--- | :--- | :--- |
+| Windows x64 | Release bundle (`materialsip.exe` + `materialsip_core.dll`) | Built & verified (Schannel TLS + WASAPI) | `scripts/build_native.ps1` then `flutter build windows --release` |
+| Linux (universal) | Portable `.tar.zst` (+ `.sha256`, `install.sh`) | Static PJSIP 2.18 or `--system-pjsip` | `./scripts/build_tarball.sh` |
+| Debian / Ubuntu / Mint / Kali | `.deb` package | Static PJSIP 2.18 or `--system-pjsip` | `./scripts/build_deb.sh` |
+| Arch Linux | `.pkg.tar.zst` (`PKGBUILD`) | Links system `pjproject` | `./scripts/build_arch.sh` |
+| Nix / NixOS | Flake (`x86_64-linux`, `aarch64-linux`) | Links `pkgs.pjsip` | `nix build` / `nix run` |
+| Android (API 24+) | Signed split-ABI `.apk` (`arm64-v8a`, `armeabi-v7a`, `x86_64`) / `.aab` | Packaging base ready (Demo mode until Android NDK `libmaterialsip_core.so` is added) | `scripts/build_apk.ps1` or `./scripts/build_apk.sh` |
+
+## Quick start
+
+### Windows
+
+Prerequisites: Flutter 3.50+ (Dart 3.14+), Visual Studio with Desktop C++ + CMake + Ninja, Git.
 
 ```powershell
+# 1. Build and cache PJSIP 2.18 + materialsip_core.dll (uses all CPU cores)
 powershell -ExecutionPolicy Bypass -File .\scripts\build_native.ps1
-```
 
-### 2. Сборка и запуск Flutter-приложения
-
-```powershell
+# 2. Verify and build release
 flutter analyze
 flutter test
 flutter build windows --release
 ```
 
-## Сборка под Linux
-
-### Универсальный портативный архив (`.tar.zst`)
-
-Подходит для публикации в GitHub Releases и запуска на любом Linux-дистрибутиве без пакетного менеджера (PJSIP 2.18 собирается статически и кладётся внутрь архива):
+### Linux
 
 ```bash
-./scripts/build_tarball.sh                   # -> dist/materialsip-1.0.0-linux-<arch>.tar.zst (+ .sha256)
-./scripts/build_tarball.sh --format gz       # альтернативно .tar.gz (или --format xz)
-```
+# Universal portable archive (.tar.zst + .sha256)
+./scripts/build_tarball.sh
 
-Запуск и опциональная установка в меню приложений:
-
-```bash
-tar --zstd -xf dist/materialsip-1.0.0-linux-*.tar.zst
-./materialsip-1.0.0-linux-*/materialsip      # прямой портативный запуск
-./materialsip-1.0.0-linux-*/install.sh       # установка в ~/.local (или sudo ./install.sh --prefix /usr/local)
-```
-
-### Debian / Ubuntu / Mint / Kali (`.deb`)
-
-Зависимости сборки:
-
-```bash
-sudo apt install -y build-essential clang cmake ninja-build pkg-config git dpkg-dev \
-  libgtk-3-dev liblzma-dev libstdc++-12-dev libsqlite3-dev libssl-dev \
-  libasound2-dev libpulse-dev libopus-dev
-```
-
-Сборка (PJSIP 2.18 собирается статически и кэшируется в `native/prebuilt/linux-<arch>/`):
-
-```bash
+# Debian / Ubuntu .deb
 ./scripts/build_deb.sh
 sudo apt install ./dist/materialsip_*.deb
-```
 
-Если хотите линковаться против системного `libpjproject-dev`:
-
-```bash
-sudo apt install -y libpjproject-dev
-./scripts/build_deb.sh --system-pjsip
-```
-
-### Arch Linux (`.pkg.tar.zst`)
-
-Зависимости сборки:
-
-```bash
-sudo pacman -S --needed base-devel clang cmake ninja pkgconf git gtk3 sqlite \
-  pjproject openssl alsa-lib libpulse opus libepoxy fontconfig hicolor-icon-theme
-```
-
-(Также требуется `flutter` в `PATH` или `/opt/flutter/bin`, например из AUR `flutter-bin`.)
-
-Сборка `.pkg.tar.zst` из текущего дерева репозитория:
-
-```bash
+# Arch Linux .pkg.tar.zst
 ./scripts/build_arch.sh
 sudo pacman -U ./dist/materialsip-*.pkg.tar.zst
-```
 
-Или напрямую через `makepkg` в каталоге `packaging/arch/` (используется `PKGEXT='.pkg.tar.zst'`).
-
-### Nix / NixOS (`flake.nix`)
-
-В корне репозитория настроен flake (`flake.nix` + `nix/materialsip-core.nix` + `nix/package.nix`) для `x86_64-linux` и `aarch64-linux`:
-
-```bash
-# Сборка пакета (результат в ./result/bin/materialsip)
+# Nix / NixOS
 nix build
-
-# Прямой запуск
 nix run
-
-# Среда разработки (Flutter, CMake, Ninja, GTK3, PJSIP, SQLite, dpkg)
-nix develop
 ```
 
-В NixOS можно подключить `overlays.default` из flake и добавить `pkgs.materialsip` в `environment.systemPackages`.
-
-## Сборка под Android (`.apk` со сплитом по ABI)
-
-Требования: Flutter 3.50+, Android SDK (API 36), JDK 17/21.
-
-### 1. Подпись релизных сборок (локально, вне Git)
-Конфиг подписи читается из `android/key.properties` (игнорируется Git; шаблон — `android/key.properties.example`) либо из переменных окружения `MATERIALSIP_KEYSTORE_PATH`, `MATERIALSIP_KEYSTORE_PASSWORD`, `MATERIALSIP_KEY_ALIAS`, `MATERIALSIP_KEY_PASSWORD`.
-
-Создать новый локальный keystore (`android/keystore/release.jks`) и `android/key.properties`:
+### Android (split-ABI signed APK)
 
 ```powershell
+# 1. Generate a local release keystore and android/key.properties (ignored by Git)
 powershell -ExecutionPolicy Bypass -File .\scripts\create_android_keystore.ps1
-```
 
-### 2. Сборка подписанных APK со сплитом по ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`)
-
-```powershell
-# Windows:
+# 2. Build signed arm64-v8a, armeabi-v7a, and x86_64 APKs into dist/
 powershell -ExecutionPolicy Bypass -File .\scripts\build_apk.ps1
-
-# Linux / macOS:
-./scripts/build_apk.sh
 ```
 
-Итоговые файлы (`materialsip-1.0.0-android-arm64-v8a.apk`, `armeabi-v7a`, `x86_64` и `.sha256`) складываются в `dist/`.
-Также поддерживаются `-Universal` / `--universal` и `-AppBundle` / `--aab`.
-Нативные библиотеки PJSIP под Android (`libmaterialsip_core.so`) при размещении в `native/prebuilt/android/<abi>/` автоматически включаются Gradle в соответствующий ABI-пакет.
+## Documentation
 
+- [docs/BUILDING.md](docs/BUILDING.md): full prerequisites, build flags, packaging options, and Android signing details.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): application architecture, C-ABI bridge contract, audio routing, and storage design.
+- [docs/SIP_CONFIGURATION.md](docs/SIP_CONFIGURATION.md): configuring SIP accounts, TLS/SRTP, codecs, audio devices, and PJSIP diagnostics.
+
+## License
+
+MaterialSIP is licensed under the [GNU General Public License v2.0 or later](LICENSE) (`GPL-2.0-or-later`), matching the licensing of PJSIP.

@@ -5,7 +5,7 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc='Modern Material You (M3 Expressive) SIP softphone powered by PJSIP'
 arch=('x86_64' 'aarch64')
-url='https://github.com/Cybertveu/MaterialSIP'
+url='https://github.com/Gazyava-Technologies-LTD/MaterialSIP'
 license=('GPL-2.0-or-later')
 depends=(
   'alsa-lib'

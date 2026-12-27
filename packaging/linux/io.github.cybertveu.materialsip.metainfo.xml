@@ -19,6 +19,8 @@
     </p>
   </description>
   <launchable type="desktop-id">io.github.cybertveu.materialsip.desktop</launchable>
+  <url type="homepage">https://github.com/Gazyava-Technologies-LTD/MaterialSIP</url>
+  <url type="bugtracker">https://github.com/Gazyava-Technologies-LTD/MaterialSIP/issues</url>
   <provides>
     <binary>materialsip</binary>
   </provides>
