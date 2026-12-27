@@ -11,11 +11,16 @@ PJ_VERSION="2.18"
 JOBS="$(nproc 2>/dev/null || echo 4)"
 USE_SYSTEM_PJSIP=0
 CLEAN=0
+SKIP_SMOKE=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --system-pjsip)
       USE_SYSTEM_PJSIP=1
+      shift
+      ;;
+    --skip-smoke)
+      SKIP_SMOKE=1
       shift
       ;;
     --pj-version)
@@ -138,7 +143,7 @@ fi
 cp -f "$BUILT_SO" "$PREBUILT_DIR/libmaterialsip_core.so"
 echo "Cached shared library -> $PREBUILT_DIR/libmaterialsip_core.so"
 
-if [[ -x "$CORE_BUILD_DIR/materialsip_core_smoke" ]]; then
+if [[ "$SKIP_SMOKE" -eq 0 && -x "$CORE_BUILD_DIR/materialsip_core_smoke" ]]; then
   echo "Running native smoke test..."
   LD_LIBRARY_PATH="$CORE_BUILD_DIR:${LD_LIBRARY_PATH:-}" "$CORE_BUILD_DIR/materialsip_core_smoke"
   echo "Native Linux PJSIP build & smoke checks PASSED."

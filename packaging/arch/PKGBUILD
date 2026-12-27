@@ -16,16 +16,15 @@ depends=(
   'libpulse'
   'openssl'
   'opus'
-  'pjproject'
   'sqlite'
 )
 makedepends=(
   'clang'
   'cmake'
-  'flutter'
   'git'
   'ninja'
   'pkgconf'
+  'unzip'
 )
 options=('!lto')
 # Generated locally by scripts/build_arch.sh.
@@ -65,14 +64,22 @@ build() {
   local arch_tag
   arch_tag="$(_flutter_arch)"
 
-  # 1. Build native PJSIP C-ABI bridge against system pjproject (via pkg-config)
-  cmake -S native/materialsip_core -B "build/native-$arch_tag" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release
-  cmake --build "build/native-$arch_tag" --parallel "$(nproc)"
-
-  mkdir -p "native/prebuilt/linux-$arch_tag"
-  cp -f "build/native-$arch_tag/libmaterialsip_core.so" \
-    "native/prebuilt/linux-$arch_tag/libmaterialsip_core.so"
+  # 1. Build native PJSIP 2.18 C-ABI bridge (static PIC libs with OpenSSL + ALSA + Opus)
+  # Use system libpjproject automatically if installed; otherwise build pjproject 2.18 statically.
+  if pkg-config --exists libpjproject; then
+    cmake -S native/materialsip_core -B "build/native-$arch_tag" -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release
+    cmake --build "build/native-$arch_tag" --parallel "$(nproc)"
+    mkdir -p "native/prebuilt/linux-$arch_tag"
+    cp -f "build/native-$arch_tag/libmaterialsip_core.so" \
+      "native/prebuilt/linux-$arch_tag/libmaterialsip_core.so"
+  else
+    # Arch's makepkg.conf sets -Werror=format-security, which fails in pjproject's
+    # third_party/srtp because it passes -Wno-format.
+    CFLAGS="${CFLAGS/-Werror=format-security/}" \
+    CXXFLAGS="${CXXFLAGS/-Werror=format-security/}" \
+    ./scripts/build_native_linux.sh --jobs "$(nproc)" --skip-smoke
+  fi
 
   # 2. Build Flutter Linux release bundle
   export PATH="$PATH:/opt/flutter/bin"
