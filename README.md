@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icons/materialsip_1c_dark.svg" width="96" height="96" alt="MaterialSIP icon" />
+  <img src="assets/icons/materialsip_1c_dark.png" width="96" height="96" alt="MaterialSIP icon" />
 </p>
 
 <h1 align="center">MaterialSIP</h1>
