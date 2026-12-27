@@ -233,24 +233,31 @@ class SipCall;
 class SipAccountImpl;
 
 struct EngineState {
-  std::mutex mutex;
+  std::recursive_mutex mutex;
+  std::mutex callback_mutex;
   msip_event_cb callback = nullptr;
   std::unique_ptr<pj::Endpoint> endpoint;
   std::unique_ptr<SipAccountImpl> account;
-  std::map<int, std::unique_ptr<SipCall>> calls;
+  std::map<int, std::shared_ptr<SipCall>> calls;
   pj::TransportId udp_transport = PJSUA_INVALID_ID;
   pj::TransportId tcp_transport = PJSUA_INVALID_ID;
   pj::TransportId tls_transport = PJSUA_INVALID_ID;
   std::string current_domain;
+  std::string current_transport_param;
   float speaker_volume = 0.85f;
   float mic_volume = 0.85f;
   bool mic_boost = false;
   bool initialized = false;
 
+  void SetCallback(msip_event_cb cb) {
+    std::lock_guard<std::mutex> lock(callback_mutex);
+    callback = cb;
+  }
+
   void EmitJson(const std::string& json) {
     msip_event_cb cb = nullptr;
     {
-      std::lock_guard<std::mutex> lock(mutex);
+      std::lock_guard<std::mutex> lock(callback_mutex);
       cb = callback;
     }
     if (cb != nullptr) {
@@ -266,6 +273,7 @@ struct EngineState {
 EngineState g_engine;
 
 void RebuildConferenceMeshLocked();
+void PruneDisconnectedCallsLocked();
 
 class SipCall : public pj::Call {
  public:
@@ -279,6 +287,7 @@ class SipCall : public pj::Call {
   bool is_held_ = false;
   bool is_in_conference_ = false;
   bool is_recording_ = false;
+  bool is_disconnected_ = false;
   std::string recording_path_;
   std::unique_ptr<pj::AudioMediaRecorder> recorder_;
 
@@ -402,20 +411,10 @@ class SipCall : public pj::Call {
     try {
       pj::CallInfo ci = getInfo();
       if (ci.state == PJSIP_INV_STATE_DISCONNECTED) {
+        is_disconnected_ = true;
         StopRecordingInternal();
       }
       EmitCallSnapshot(ci);
-      if (ci.state == PJSIP_INV_STATE_DISCONNECTED) {
-        const int id = ci.id;
-        std::lock_guard<std::mutex> lock(g_engine.mutex);
-        auto it = g_engine.calls.find(id);
-        if (it != g_engine.calls.end()) {
-          // Defer destruction cleanly outside callback if needed; here map erase drops owner.
-          it->second.release();
-          g_engine.calls.erase(it);
-        }
-        delete this;
-      }
     } catch (...) {
     }
   }
@@ -433,7 +432,7 @@ class SipCall : public pj::Call {
       is_held_ = held;
       ApplyAudioRouting();
       {
-        std::lock_guard<std::mutex> lock(g_engine.mutex);
+        std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
         RebuildConferenceMeshLocked();
       }
       EmitCallSnapshot(ci);
@@ -442,10 +441,21 @@ class SipCall : public pj::Call {
   }
 };
 
+void PruneDisconnectedCallsLocked() {
+  for (auto it = g_engine.calls.begin(); it != g_engine.calls.end();) {
+    if (!it->second || it->second->is_disconnected_) {
+      it = g_engine.calls.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
 void RebuildConferenceMeshLocked() {
   std::vector<SipCall*> conf_calls;
   for (auto& kv : g_engine.calls) {
-    if (kv.second && kv.second->is_in_conference_ && !kv.second->is_held_) {
+    if (kv.second && !kv.second->is_disconnected_ &&
+        kv.second->is_in_conference_ && !kv.second->is_held_) {
       conf_calls.push_back(kv.second.get());
     }
   }
@@ -484,7 +494,7 @@ class SipAccountImpl : public pj::Account {
   }
 
   void onIncomingCall(pj::OnIncomingCallParam& prm) override {
-    auto call = std::make_unique<SipCall>(*this, prm.callId, "incoming");
+    auto call = std::make_shared<SipCall>(*this, prm.callId, "incoming");
     pj::CallOpParam ring_prm;
     ring_prm.statusCode = PJSIP_SC_RINGING;
     try {
@@ -493,7 +503,8 @@ class SipAccountImpl : public pj::Account {
     }
     pj::CallInfo ci = call->getInfo();
     call->EmitCallSnapshot(ci, "incoming");
-    std::lock_guard<std::mutex> lock(g_engine.mutex);
+    std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
+    PruneDisconnectedCallsLocked();
     g_engine.calls[prm.callId] = std::move(call);
   }
 };
@@ -531,14 +542,14 @@ void EnsurePjThreadRegistered() {
 extern "C" {
 
 MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
-  std::lock_guard<std::mutex> lock(g_engine.mutex);
+  std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
   if (g_engine.initialized) {
-    g_engine.callback = callback;
+    g_engine.SetCallback(callback);
     return 0;
   }
 
   const std::string cfg = config_json ? std::string(config_json) : "{}";
-  g_engine.callback = callback;
+  g_engine.SetCallback(callback);
   g_engine.speaker_volume =
       static_cast<float>(JsonGetDouble(cfg, "speakerVolume", 0.85));
   g_engine.mic_volume =
@@ -603,7 +614,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
 }
 
 MSIP_API void msip_shutdown(void) {
-  std::lock_guard<std::mutex> lock(g_engine.mutex);
+  std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
   if (!g_engine.initialized) {
     return;
   }
@@ -617,7 +628,7 @@ MSIP_API void msip_shutdown(void) {
     }
   } catch (...) {
   }
-  g_engine.callback = nullptr;
+  g_engine.SetCallback(nullptr);
   g_engine.initialized = false;
 }
 
@@ -628,11 +639,12 @@ MSIP_API int32_t msip_command(const char* json_payload) {
   const std::string json(json_payload);
   const std::string action = JsonGetString(json, "action");
 
-  std::lock_guard<std::mutex> lock(g_engine.mutex);
+  std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
   if (!g_engine.initialized || !g_engine.endpoint) {
     return -2;
   }
   EnsurePjThreadRegistered();
+  PruneDisconnectedCallsLocked();
 
   try {
     if (action == "register_account") {
@@ -662,6 +674,7 @@ MSIP_API int32_t msip_command(const char* json_payload) {
       } else if (transport == "tls") {
         transport_param = ";transport=tls";
       }
+      g_engine.current_transport_param = transport_param;
 
       acfg.regConfig.registrarUri =
           "sip:" + (server.empty() ? domain : server) + transport_param;
@@ -723,12 +736,18 @@ MSIP_API int32_t msip_command(const char* json_payload) {
           uri = "sip:" + uri;
         }
       }
+      if (!g_engine.current_transport_param.empty() &&
+          uri.find(";transport=") == std::string::npos) {
+        uri += g_engine.current_transport_param;
+      }
 
-      auto call = std::make_unique<SipCall>(*g_engine.account, PJSUA_INVALID_ID, "outgoing");
+      auto call = std::make_shared<SipCall>(*g_engine.account, PJSUA_INVALID_ID, "outgoing");
       pj::CallOpParam prm(true);
       call->makeCall(uri, prm);
       const int id = call->getId();
-      g_engine.calls[id] = std::move(call);
+      if (id >= 0 && !call->is_disconnected_) {
+        g_engine.calls[id] = std::move(call);
+      }
       return 0;
     }
 
@@ -920,7 +939,7 @@ MSIP_API int32_t msip_command(const char* json_payload) {
 }
 
 MSIP_API char* msip_list_audio_devices(void) {
-  std::lock_guard<std::mutex> lock(g_engine.mutex);
+  std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
   if (!g_engine.initialized || !g_engine.endpoint) {
     return AllocHeapString("[]");
   }
