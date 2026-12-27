@@ -1,0 +1,11 @@
+# Enforce Unix LF line endings for Linux packaging scripts and metadata
+*.sh text eol=lf
+*.nix text eol=lf
+*.desktop text eol=lf
+*.metainfo.xml text eol=lf
+packaging/arch/PKGBUILD text eol=lf
+packaging/arch/.SRCINFO text eol=lf
+packaging/deb/control.in text eol=lf
+packaging/deb/postinst text eol=lf
+packaging/deb/postrm text eol=lf
+linux/** text eol=lf

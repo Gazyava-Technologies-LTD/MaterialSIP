@@ -32,13 +32,16 @@ typedef _MsipJsonQueryDart = Pointer<Utf8> Function();
 typedef _MsipFreeStrNative = Void Function(Pointer<Utf8> str);
 typedef _MsipFreeStrDart = void Function(Pointer<Utf8> str);
 
-/// Native PJSIP (`pjsua2`) engine connected through the `materialsip_core.dll` C-ABI.
+/// Native PJSIP (`pjsua2`) engine connected through `materialsip_core` C-ABI
+/// (`materialsip_core.dll` on Windows, `libmaterialsip_core.so` on Linux).
 class PjsipFfiEngine implements SipEngine {
   PjsipFfiEngine({this.customLibraryPath});
 
   final String? customLibraryPath;
   final _snapshotController = StreamController<SipSnapshot>.broadcast();
   final _completedCallController = StreamController<CallLogEntry>.broadcast();
+
+  static bool? _cachedSystemLibraryAvailable;
 
   DynamicLibrary? _lib;
   NativeCallable<_EventCallbackNative>? _nativeCallback;
@@ -55,17 +58,46 @@ class PjsipFfiEngine implements SipEngine {
     isDemoMode: false,
   );
 
-  /// Resolves candidate paths where `materialsip_core.dll` may live.
-  static List<String> candidateLibraryPaths() {
-    final exeDir = p.dirname(Platform.resolvedExecutable);
+  /// Platform-specific native library file name.
+  static String get libraryFileName {
+    if (Platform.isWindows) {
+      return 'materialsip_core.dll';
+    }
+    if (Platform.isMacOS) {
+      return 'libmaterialsip_core.dylib';
+    }
+    return 'libmaterialsip_core.so';
+  }
+
+  /// Resolves candidate paths where the native SIP core shared library may live.
+  static List<String> candidateLibraryPaths({
+    bool? isWindowsOverride,
+    String? executablePath,
+    String? currentDir,
+  }) {
+    final isWin = isWindowsOverride ?? Platform.isWindows;
+    final exeDir = p.dirname(executablePath ?? Platform.resolvedExecutable);
+    final cwd = currentDir ?? Directory.current.path;
+    if (isWin) {
+      return [
+        p.join(exeDir, 'materialsip_core.dll'),
+        p.join(cwd, 'native', 'prebuilt', 'windows-x64', 'materialsip_core.dll'),
+        'materialsip_core.dll',
+      ];
+    }
+    const soName = 'libmaterialsip_core.so';
     return [
-      p.join(exeDir, 'materialsip_core.dll'),
-      p.join(Directory.current.path, 'native', 'prebuilt', 'windows-x64', 'materialsip_core.dll'),
-      'materialsip_core.dll',
+      p.join(exeDir, 'lib', soName),
+      p.join(exeDir, soName),
+      p.join(cwd, 'native', 'prebuilt', 'linux-x64', soName),
+      p.join(cwd, 'native', 'prebuilt', 'linux-arm64', soName),
+      '/usr/lib/materialsip/lib/$soName',
+      '/usr/local/lib/$soName',
+      soName,
     ];
   }
 
-  /// Checks whether the prebuilt PJSIP native core DLL is available on disk.
+  /// Checks whether the prebuilt PJSIP native core library is available.
   static bool isNativeLibraryAvailable({String? customPath}) {
     if (customPath != null && File(customPath).existsSync()) {
       return true;
@@ -74,6 +106,18 @@ class PjsipFfiEngine implements SipEngine {
       if (File(candidate).existsSync()) {
         return true;
       }
+    }
+    if (!Platform.isWindows) {
+      if (_cachedSystemLibraryAvailable != null) {
+        return _cachedSystemLibraryAvailable!;
+      }
+      try {
+        DynamicLibrary.open(libraryFileName);
+        _cachedSystemLibraryAvailable = true;
+      } catch (_) {
+        _cachedSystemLibraryAvailable = false;
+      }
+      return _cachedSystemLibraryAvailable!;
     }
     return false;
   }
@@ -107,7 +151,7 @@ class PjsipFfiEngine implements SipEngine {
       _emit(
         _snapshot.copyWith(
           registrationStatus: RegistrationStatus.error,
-          engineError: 'materialsip_core.dll not found',
+          engineError: '$libraryFileName not found',
           isDemoMode: false,
         ),
       );

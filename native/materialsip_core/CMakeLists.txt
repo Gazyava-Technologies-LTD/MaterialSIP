@@ -1,15 +1,25 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.22)
 project(materialsip_core LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(MSVC)
   add_compile_options(/MP)
 endif()
 
-# Locate pre-installed pjproject (built via scripts/build_native.ps1)
-find_package(Pj CONFIG REQUIRED)
+# Prefer CMake-installed pjproject (built via scripts/build_native.ps1 or
+# scripts/build_native_linux.sh); fall back to system libpjproject via pkg-config
+# for distro packages (Debian/Ubuntu, Arch Linux, Nix).
+find_package(Pj CONFIG QUIET)
+if(Pj_FOUND)
+  set(MATERIALSIPS_PJ_TARGET Pj::pjsua2)
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(PJPROJECT REQUIRED IMPORTED_TARGET libpjproject)
+  set(MATERIALSIPS_PJ_TARGET PkgConfig::PJPROJECT)
+endif()
 
 add_library(materialsip_core SHARED
   materialsip_core.cpp
@@ -17,7 +27,7 @@ add_library(materialsip_core SHARED
 )
 
 target_compile_definitions(materialsip_core PRIVATE MATERIALSIP_CORE_EXPORTS)
-target_link_libraries(materialsip_core PRIVATE Pj::pjsua2)
+target_link_libraries(materialsip_core PRIVATE ${MATERIALSIPS_PJ_TARGET})
 
 if(WIN32)
   target_link_libraries(materialsip_core PRIVATE
@@ -32,7 +42,28 @@ if(WIN32)
     iphlpapi
     avrt
   )
+elseif(UNIX)
+  find_package(Threads REQUIRED)
+  target_link_libraries(materialsip_core PRIVATE
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
+    m
+  )
 endif()
 
 add_executable(materialsip_core_smoke smoke_test.cpp)
 target_link_libraries(materialsip_core_smoke PRIVATE materialsip_core)
+if(UNIX AND NOT APPLE)
+  set_target_properties(materialsip_core_smoke PROPERTIES
+    BUILD_RPATH "$ORIGIN"
+  )
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS materialsip_core
+  LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+  RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+install(FILES materialsip_core.h
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+)

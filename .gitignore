@@ -18,10 +18,13 @@ MicroSIP2/
 build/
 coverage/
 
-# Windows / Visual Studio / CMake / Native builds
+# Windows / Linux / CMake / Native builds
 native/build/
 native/third_party/
+native/prebuilt/
 *.dll
+*.so
+*.so.*
 *.pdb
 *.lib
 *.exp
@@ -31,6 +34,15 @@ native/third_party/
 .vs/
 *.user
 *.suo
+
+# Packaging outputs
+dist/
+result
+result-*
+packaging/arch/pkg/
+packaging/arch/src/
+packaging/arch/*.pkg.tar.*
+packaging/arch/*.tar.gz
 
 # IDE / OS
 .idea/

@@ -1,0 +1,18 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MaterialSIP
+GenericName=SIP Softphone
+GenericName[ru]=SIP-телефон
+GenericName[lv]=SIP tālrunis
+Comment=Modern Material You (M3 Expressive) SIP softphone powered by PJSIP
+Comment[ru]=Современный SIP-софтфон в стиле Material You на базе PJSIP
+Comment[lv]=Moderns Material You stila SIP tālrunis uz PJSIP bāzes
+Exec=materialsip %u
+Icon=io.github.cybertveu.materialsip
+Terminal=false
+Categories=Network;Telephony;AudioVideo;
+Keywords=sip;voip;phone;softphone;pjsip;call;telephony;
+MimeType=x-scheme-handler/sip;x-scheme-handler/sips;x-scheme-handler/tel;
+StartupWMClass=io.github.cybertveu.materialsip
+StartupNotify=true

@@ -32,6 +32,13 @@ class AppDatabase {
     } else {
       final appDir = await getApplicationSupportDirectory();
       await Directory(appDir.path).create(recursive: true);
+      if (Platform.isLinux || Platform.isMacOS) {
+        try {
+          Process.runSync('chmod', ['700', appDir.path]);
+        } catch (_) {
+          // Best-effort permission tightening on Unix hosts.
+        }
+      }
       dbPath = p.join(appDir.path, 'materialsip.db');
     }
 
@@ -42,6 +49,15 @@ class AppDatabase {
         onCreate: _onCreate,
       ),
     );
+    if ((Platform.isLinux || Platform.isMacOS) &&
+        dbPath != inMemoryDatabasePath &&
+        File(dbPath).existsSync()) {
+      try {
+        Process.runSync('chmod', ['600', dbPath]);
+      } catch (_) {
+        // Best-effort permission tightening on Unix hosts.
+      }
+    }
     return AppDatabase._(db);
   }
 

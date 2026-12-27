@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.cybertveu.materialsip</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name>MaterialSIP</name>
+  <summary>Modern Material You SIP softphone powered by PJSIP</summary>
+  <summary xml:lang="ru">Современный SIP-софтфон в стиле Material You на базе PJSIP</summary>
+  <summary xml:lang="lv">Moderns Material You stila SIP tālrunis uz PJSIP bāzes</summary>
+  <description>
+    <p>
+      MaterialSIP is a lightweight, adaptive desktop SIP softphone built with
+      Flutter (Material Design 3 / Material You) and native PJSIP (pjsua2).
+    </p>
+    <p>
+      It supports multi-account SIP over UDP/TCP/TLS with SRTP, ICE/STUN,
+      multi-line calls, blind and attended transfers, conferencing, DTMF,
+      call recording, contacts, call history, and a built-in demo simulator.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.cybertveu.materialsip.desktop</launchable>
+  <provides>
+    <binary>materialsip</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>Telephony</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.0.0" date="2026-12-27" />
+  </releases>
+</component>

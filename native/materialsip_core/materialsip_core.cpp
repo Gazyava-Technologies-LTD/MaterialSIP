@@ -3,12 +3,14 @@
 #endif
 #include "materialsip_core.h"
 
+#include <pjsua-lib/pjsua.h>
 #include <pjsua2.hpp>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <locale>
@@ -576,6 +578,7 @@ void ApplyCodecPriorities(const std::vector<std::string>& enabled) {
   }
 }
 
+#ifdef _WIN32
 int FindWasapiDefaultDevId(pj::AudDevManager& adm) {
   try {
     const pj::AudioDevInfoVector2 devs = adm.enumDev2();
@@ -589,7 +592,7 @@ int FindWasapiDefaultDevId(pj::AudDevManager& adm) {
   return -1;
 }
 
-void ApplyDefaultWasapiAudio(pj::AudDevManager& adm) {
+void ApplyDefaultPlatformAudio(pj::AudDevManager& adm) {
   const int wasapi_def = FindWasapiDefaultDevId(adm);
   if (wasapi_def >= 0) {
     try {
@@ -602,6 +605,11 @@ void ApplyDefaultWasapiAudio(pj::AudDevManager& adm) {
     }
   }
 }
+#else
+void ApplyDefaultPlatformAudio(pj::AudDevManager&) {
+  // On Linux, PJSIP uses the system default ALSA/PulseAudio/PipeWire device.
+}
+#endif
 
 void EnsurePjThreadRegistered() {
   if (g_engine.endpoint && !g_engine.endpoint->libIsThreadRegistered()) {
@@ -700,9 +708,20 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     pj::EpConfig ep_cfg;
     ep_cfg.logConfig.level = 4;
     ep_cfg.logConfig.consoleLevel = 2;
+#ifdef _WIN32
     if (const char* tmp = std::getenv("TEMP"); tmp != nullptr && tmp[0] != '\0') {
       ep_cfg.logConfig.filename = std::string(tmp) + "\\materialsip_pjsip.log";
     }
+#else
+    const char* log_dir = std::getenv("XDG_RUNTIME_DIR");
+    if (log_dir == nullptr || log_dir[0] == '\0') {
+      log_dir = std::getenv("TMPDIR");
+    }
+    if (log_dir == nullptr || log_dir[0] == '\0') {
+      log_dir = "/tmp";
+    }
+    ep_cfg.logConfig.filename = std::string(log_dir) + "/materialsip_pjsip.log";
+#endif
     ep_cfg.uaConfig.userAgent = "MaterialSIP/1.0";
     ep_cfg.uaConfig.maxCalls = 8;
 
@@ -742,7 +761,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     }
 
     g_engine.endpoint->libStart();
-    ApplyDefaultWasapiAudio(g_engine.endpoint->audDevManager());
+    ApplyDefaultPlatformAudio(g_engine.endpoint->audDevManager());
     ApplyCodecPriorities(JsonGetStringArray(cfg, "codecs"));
     g_engine.initialized = true;
     StartAudioMeterThread();
@@ -1061,7 +1080,6 @@ MSIP_API int32_t msip_command(const char* json_payload) {
 
     if (action == "set_audio_devices") {
       pj::AudDevManager& adm = g_engine.endpoint->audDevManager();
-      const int wasapi_def = FindWasapiDefaultDevId(adm);
       const pj::AudioDevInfoVector2 devs = adm.enumDev2();
       auto exists = [&](int id) {
         for (const auto& d : devs) {
@@ -1071,16 +1089,37 @@ MSIP_API int32_t msip_command(const char* json_payload) {
       };
       const std::string in_id = JsonGetString(json, "inputId");
       const std::string out_id = JsonGetString(json, "outputId");
+#ifdef _WIN32
+      const int default_cap = FindWasapiDefaultDevId(adm);
+      const int default_play = default_cap;
       if (!in_id.empty()) {
-        const int parsed = (in_id == "default") ? wasapi_def : std::atoi(in_id.c_str());
-        const int target = exists(parsed) ? parsed : wasapi_def;
+        const int parsed = (in_id == "default") ? default_cap : std::atoi(in_id.c_str());
+        const int target = exists(parsed) ? parsed : default_cap;
         if (target >= 0) adm.setCaptureDev(target);
       }
       if (!out_id.empty()) {
-        const int parsed = (out_id == "default") ? wasapi_def : std::atoi(out_id.c_str());
-        const int target = exists(parsed) ? parsed : wasapi_def;
+        const int parsed = (out_id == "default") ? default_play : std::atoi(out_id.c_str());
+        const int target = exists(parsed) ? parsed : default_play;
         if (target >= 0) adm.setPlaybackDev(target);
       }
+#else
+      if (!in_id.empty()) {
+        if (in_id == "default") {
+          adm.setCaptureDev(PJMEDIA_AUD_DEFAULT_CAPTURE_DEV);
+        } else {
+          const int parsed = std::atoi(in_id.c_str());
+          adm.setCaptureDev(exists(parsed) ? parsed : PJMEDIA_AUD_DEFAULT_CAPTURE_DEV);
+        }
+      }
+      if (!out_id.empty()) {
+        if (out_id == "default") {
+          adm.setPlaybackDev(PJMEDIA_AUD_DEFAULT_PLAYBACK_DEV);
+        } else {
+          const int parsed = std::atoi(out_id.c_str());
+          adm.setPlaybackDev(exists(parsed) ? parsed : PJMEDIA_AUD_DEFAULT_PLAYBACK_DEV);
+        }
+      }
+#endif
       return 0;
     }
 
@@ -1109,6 +1148,8 @@ MSIP_API char* msip_list_audio_devices(void) {
     pj::AudDevManager& adm = g_engine.endpoint->audDevManager();
     adm.refreshDevs();
     const pj::AudioDevInfoVector2 devs = adm.enumDev2();
+    std::ostringstream oss;
+#ifdef _WIN32
     bool has_wasapi = false;
     for (const auto& d : devs) {
       if (d.driver == "WASAPI") {
@@ -1116,7 +1157,6 @@ MSIP_API char* msip_list_audio_devices(void) {
         break;
       }
     }
-    std::ostringstream oss;
     oss << "[{\"id\":\"default\",\"name\":\"Windows Default Audio\","
            "\"isInput\":true,\"isOutput\":true,\"isDefault\":true}";
     for (size_t i = 0; i < devs.size(); ++i) {
@@ -1133,6 +1173,18 @@ MSIP_API char* msip_list_audio_devices(void) {
           << ",\"isOutput\":" << (d.outputCount > 0 ? "true" : "false")
           << ",\"isDefault\":false}";
     }
+#else
+    oss << "[{\"id\":\"default\",\"name\":\"System Default Audio\","
+           "\"isInput\":true,\"isOutput\":true,\"isDefault\":true}";
+    for (size_t i = 0; i < devs.size(); ++i) {
+      const auto& d = devs[i];
+      oss << ",{\"id\":\"" << d.id << "\""
+          << ",\"name\":\"" << JsonEscape(d.name) << "\""
+          << ",\"isInput\":" << (d.inputCount > 0 ? "true" : "false")
+          << ",\"isOutput\":" << (d.outputCount > 0 ? "true" : "false")
+          << ",\"isDefault\":false}";
+    }
+#endif
     oss << "]";
     return AllocHeapString(oss.str());
   } catch (...) {

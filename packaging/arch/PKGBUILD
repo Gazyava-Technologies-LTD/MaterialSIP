@@ -1,0 +1,115 @@
+# Maintainer: Cybertveu <168861277+Cybertveu@users.noreply.github.com>
+
+pkgname=materialsip
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Modern Material You (M3 Expressive) SIP softphone powered by PJSIP'
+arch=('x86_64' 'aarch64')
+url='https://github.com/Cybertveu/MaterialSIP'
+license=('GPL-2.0-or-later')
+depends=(
+  'alsa-lib'
+  'fontconfig'
+  'gtk3'
+  'hicolor-icon-theme'
+  'libepoxy'
+  'libpulse'
+  'openssl'
+  'opus'
+  'pjproject'
+  'sqlite'
+)
+makedepends=(
+  'clang'
+  'cmake'
+  'flutter'
+  'git'
+  'ninja'
+  'pkgconf'
+)
+options=('!lto')
+# Generated locally by scripts/build_arch.sh.
+# For AUR publication from a tagged GitHub release, replace with:
+# source=("$pkgname-$pkgver.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+_flutter_arch() {
+  case "$CARCH" in
+    x86_64) echo 'x64' ;;
+    aarch64) echo 'arm64' ;;
+    *) echo "$CARCH" ;;
+  esac
+}
+
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # Use Arch's system /usr/lib/libsqlite3.so instead of downloading prebuilt binaries
+  # inside sqlite3's Dart native asset hook (offline-safe & distro-native).
+  if ! grep -q 'user_defines:' pubspec.yaml; then
+    cat >> pubspec.yaml <<'EOF'
+
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        linux: system
+        default: sqlite3
+EOF
+  fi
+}
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  local arch_tag
+  arch_tag="$(_flutter_arch)"
+
+  # 1. Build native PJSIP C-ABI bridge against system pjproject (via pkg-config)
+  cmake -S native/materialsip_core -B "build/native-$arch_tag" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build "build/native-$arch_tag" --parallel "$(nproc)"
+
+  mkdir -p "native/prebuilt/linux-$arch_tag"
+  cp -f "build/native-$arch_tag/libmaterialsip_core.so" \
+    "native/prebuilt/linux-$arch_tag/libmaterialsip_core.so"
+
+  # 2. Build Flutter Linux release bundle
+  export PATH="$PATH:/opt/flutter/bin"
+  if ! command -v flutter >/dev/null 2>&1; then
+    echo 'Error: flutter binary not found in PATH or /opt/flutter/bin' >&2
+    return 1
+  fi
+
+  flutter config --enable-linux-desktop --no-analytics
+  flutter pub get
+  flutter build linux --release
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  local arch_tag
+  arch_tag="$(_flutter_arch)"
+  local bundle_dir="build/linux/$arch_tag/release/bundle"
+
+  install -dm755 "$pkgdir/usr/lib/$pkgname" "$pkgdir/usr/bin"
+  cp -a "$bundle_dir/." "$pkgdir/usr/lib/$pkgname/"
+  chmod 755 "$pkgdir/usr/lib/$pkgname/$pkgname"
+
+  if [[ ! -f "$pkgdir/usr/lib/$pkgname/lib/libmaterialsip_core.so" ]]; then
+    install -Dm644 "native/prebuilt/linux-$arch_tag/libmaterialsip_core.so" \
+      "$pkgdir/usr/lib/$pkgname/lib/libmaterialsip_core.so"
+  fi
+
+  ln -sf "/usr/lib/$pkgname/$pkgname" "$pkgdir/usr/bin/$pkgname"
+
+  install -Dm644 packaging/linux/io.github.cybertveu.materialsip.desktop \
+    "$pkgdir/usr/share/applications/io.github.cybertveu.materialsip.desktop"
+  install -Dm644 packaging/linux/io.github.cybertveu.materialsip.metainfo.xml \
+    "$pkgdir/usr/share/metainfo/io.github.cybertveu.materialsip.metainfo.xml"
+  install -Dm644 packaging/linux/io.github.cybertveu.materialsip.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.cybertveu.materialsip.svg"
+  install -Dm644 packaging/linux/io.github.cybertveu.materialsip.png \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/io.github.cybertveu.materialsip.png"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
