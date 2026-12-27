@@ -28,11 +28,12 @@ class WindowsDesktopService {
   ThemeData? _lastTheme;
 
   bool get _isSupportedDesktop => Platform.isWindows || Platform.isLinux;
+  bool get _supportsNativeTones => Platform.isWindows || Platform.isAndroid;
 
   bool get isNativePopupActive => Platform.isWindows && _popupVisible;
 
   Future<void> attach() async {
-    if (!_isSupportedDesktop || _attached) {
+    if ((!_isSupportedDesktop && !_supportsNativeTones) || _attached) {
       return;
     }
     _attached = true;
@@ -204,7 +205,7 @@ class WindowsDesktopService {
   }
 
   Future<void> playDtmfTone(String digit, {double? volume}) async {
-    if (!Platform.isWindows || !_attached || digit.isEmpty) {
+    if (!_supportsNativeTones || !_attached || digit.isEmpty) {
       return;
     }
     try {
@@ -213,12 +214,12 @@ class WindowsDesktopService {
         'volume': volume ?? controller.settings.speakerVolume,
       });
     } on MissingPluginException {
-      // Ignore outside Windows host.
+      // Ignore outside supported native hosts.
     }
   }
 
   Future<void> playHangupTone({double? volume}) async {
-    if (!Platform.isWindows || !_attached) {
+    if (!_supportsNativeTones || !_attached) {
       return;
     }
     try {
@@ -226,7 +227,7 @@ class WindowsDesktopService {
         'volume': volume ?? controller.settings.speakerVolume,
       });
     } on MissingPluginException {
-      // Ignore outside Windows host.
+      // Ignore outside supported native hosts.
     }
   }
 

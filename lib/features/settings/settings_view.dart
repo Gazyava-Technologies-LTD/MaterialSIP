@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
@@ -56,6 +58,10 @@ class _SettingsViewState extends State<SettingsView> {
 
     final inputs = snap.audioDevices.where((d) => d.isInput).toList();
     final outputs = snap.audioDevices.where((d) => d.isOutput).toList();
+
+    final isWindows = Platform.isWindows;
+    final isDesktop = Platform.isWindows || Platform.isLinux;
+    final showSeedSwatches = !isWindows || !settings.useWindowsAccent;
 
     return Center(
       child: ConstrainedBox(
@@ -293,28 +299,30 @@ class _SettingsViewState extends State<SettingsView> {
                         settings.copyWith(themeMode: sel.first),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.settingsUseWindowsAccent),
-                      secondary: widget.controller.windowsAccentColor != null
-                          ? Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: widget.controller.windowsAccentColor,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: scheme.outline),
-                              ),
-                            )
-                          : null,
-                      value: settings.useWindowsAccent,
-                      onChanged: (v) => widget.controller.updateSettings(
-                        settings.copyWith(useWindowsAccent: v),
+                    if (isWindows) ...[
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.settingsUseWindowsAccent),
+                        secondary: widget.controller.windowsAccentColor != null
+                            ? Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: widget.controller.windowsAccentColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: scheme.outline),
+                                ),
+                              )
+                            : null,
+                        value: settings.useWindowsAccent,
+                        onChanged: (v) => widget.controller.updateSettings(
+                          settings.copyWith(useWindowsAccent: v),
+                        ),
                       ),
-                    ),
-                    if (!settings.useWindowsAccent) ...[
-                      const SizedBox(height: 8),
+                    ],
+                    if (showSeedSwatches) ...[
+                      const SizedBox(height: 12),
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
@@ -641,7 +649,11 @@ class _SettingsViewState extends State<SettingsView> {
                       controller: _recFolderCtrl,
                       decoration: InputDecoration(
                         labelText: l10n.settingsRecordingFolder,
-                        hintText: r'C:\Users\...\Recordings',
+                        hintText: isWindows
+                            ? r'C:\Users\...\Recordings'
+                            : (Platform.isAndroid
+                                ? '/sdcard/Music/MaterialSIP'
+                                : '~/Music/MaterialSIP'),
                       ),
                       onChanged: (v) => widget.controller.updateSettings(
                         settings.copyWith(recordingFolder: v.trim()),
@@ -699,43 +711,50 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            if (isDesktop) ...[
+              const SizedBox(height: 20),
 
-            // 7. Window & Tray
-            _SectionHeader(title: l10n.settingsSectionBehavior),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.settingsMinimizeToTray),
-                      value: settings.minimizeToTray,
-                      onChanged: (v) => widget.controller
-                          .updateSettings(settings.copyWith(minimizeToTray: v)),
-                    ),
-                    const Divider(),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.settingsAlwaysOnTop),
-                      value: settings.alwaysOnTop,
-                      onChanged: (v) => widget.controller
-                          .updateSettings(settings.copyWith(alwaysOnTop: v)),
-                    ),
-                    const Divider(),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.settingsIncomingPopup),
-                      value: settings.incomingPopupEnabled,
-                      onChanged: (v) => widget.controller.updateSettings(
-                        settings.copyWith(incomingPopupEnabled: v),
+              // 7. Window & Tray (desktop only)
+              _SectionHeader(title: l10n.settingsSectionBehavior),
+              Card(
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.settingsMinimizeToTray),
+                        value: settings.minimizeToTray,
+                        onChanged: (v) => widget.controller.updateSettings(
+                          settings.copyWith(minimizeToTray: v),
+                        ),
                       ),
-                    ),
-                  ],
+                      const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.settingsAlwaysOnTop),
+                        value: settings.alwaysOnTop,
+                        onChanged: (v) => widget.controller.updateSettings(
+                          settings.copyWith(alwaysOnTop: v),
+                        ),
+                      ),
+                      if (isWindows) ...[
+                        const Divider(),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(l10n.settingsIncomingPopup),
+                          value: settings.incomingPopupEnabled,
+                          onChanged: (v) => widget.controller.updateSettings(
+                            settings.copyWith(incomingPopupEnabled: v),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         );
           },
