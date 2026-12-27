@@ -27,6 +27,7 @@ class DialerView extends StatefulWidget {
 class _DialerViewState extends State<DialerView> {
   late final TextEditingController _inputController;
   final FocusNode _inputFocusNode = FocusNode();
+  final FocusNode _keyboardFocusNode = FocusNode(skipTraversal: true);
 
   static const _keys = [
     ('1', ''),
@@ -76,6 +77,7 @@ class _DialerViewState extends State<DialerView> {
     widget.controller.removeListener(_syncFromController);
     _inputController.dispose();
     _inputFocusNode.dispose();
+    _keyboardFocusNode.dispose();
     super.dispose();
   }
 
@@ -127,7 +129,7 @@ class _DialerViewState extends State<DialerView> {
 
     if (!widget.isExpanded) {
       return KeyboardListener(
-        focusNode: FocusNode(skipTraversal: true),
+        focusNode: _keyboardFocusNode,
         onKeyEvent: _handleKeyEvent,
         child: Center(
           child: ConstrainedBox(
@@ -139,7 +141,7 @@ class _DialerViewState extends State<DialerView> {
     }
 
     return KeyboardListener(
-      focusNode: FocusNode(skipTraversal: true),
+      focusNode: _keyboardFocusNode,
       onKeyEvent: _handleKeyEvent,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,186 +173,253 @@ class _DialerViewState extends State<DialerView> {
     final matches = _matchingContacts(query);
     final hasLastCall = widget.controller.callLogs.isNotEmpty;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Expressive number display container
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            decoration: ShapeDecoration(
-              color: scheme.surfaceContainerLow,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(tokens.radiusLg),
-                side: BorderSide(color: scheme.outlineVariant),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _inputController,
-                    focusNode: _inputFocusNode,
-                    textAlign: TextAlign.center,
-                    textAlignVertical: TextAlignVertical.center,
-                    style: context.textTheme.headlineMedium?.copyWith(
-                      fontFeatures: MaterialSipTheme.tabularFigures,
-                      letterSpacing: 0.6,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: l10n.dialPlaceholder,
-                      hintStyle: context.textTheme.titleMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
-                    onChanged: widget.controller.setDialInput,
-                    onSubmitted: (_) => _triggerCall(),
+    return LayoutBuilder(
+      builder: (context, paneConstraints) {
+        final narrow = paneConstraints.maxWidth < 375;
+        final short = paneConstraints.maxHeight < 460;
+        final hPad = narrow ? 14.0 : 20.0;
+        final vGap = short ? 10.0 : 14.0;
+        final ctaHeight = short ? 52.0 : 58.0;
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 4, hPad, short ? 10 : 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Expressive number display container (vertically centered)
+              Container(
+                constraints: BoxConstraints(minHeight: short ? 54 : 62),
+                padding: EdgeInsets.fromLTRB(
+                  query.isNotEmpty ? 48 : 16,
+                  4,
+                  query.isNotEmpty ? 4 : 16,
+                  4,
+                ),
+                decoration: ShapeDecoration(
+                  color: scheme.surfaceContainerLow,
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusLg),
+                    side: BorderSide(color: scheme.outlineVariant),
                   ),
                 ),
-                if (query.isNotEmpty)
-                  IconButton(
-                    tooltip: l10n.actionBackspace,
-                    onPressed: widget.controller.backspaceDialInput,
-                    onLongPress: widget.controller.clearDialInput,
-                    icon: const Icon(Icons.backspace_outlined),
-                  ),
-              ],
-            ),
-          ),
-
-          // Instant matching contact suggestion pills
-          if (matches.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: matches.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final contact = matches[index];
-                  return ActionChip(
-                    avatar: CircleAvatar(
-                      backgroundColor: scheme.primaryContainer,
-                      foregroundColor: scheme.onPrimaryContainer,
-                      child: Text(
-                        avatarInitials(contact.name),
-                        style: const TextStyle(fontSize: 11),
+                alignment: Alignment.center,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _inputController,
+                        focusNode: _inputFocusNode,
+                        textAlign: TextAlign.center,
+                        textAlignVertical: TextAlignVertical.center,
+                        style: (query.isEmpty
+                                ? context.textTheme.titleMedium
+                                : context.textTheme.headlineMedium)
+                            ?.copyWith(
+                          fontFeatures: MaterialSipTheme.tabularFigures,
+                          letterSpacing: query.isEmpty ? 0.1 : 0.6,
+                          height: 1.2,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: l10n.dialPlaceholder,
+                          hintStyle: context.textTheme.titleMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.2,
+                          ),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        onChanged: widget.controller.setDialInput,
+                        onSubmitted: (_) => _triggerCall(),
                       ),
                     ),
-                    label: Text('${contact.name} · ${contact.number}'),
-                    onPressed: () => widget.controller.dial(
-                      contact.number,
-                      displayName: contact.name,
-                    ),
-                  );
-                },
+                    if (query.isNotEmpty)
+                      IconButton(
+                        tooltip: l10n.actionBackspace,
+                        onPressed: widget.controller.backspaceDialInput,
+                        onLongPress: widget.controller.clearDialInput,
+                        icon: const Icon(Icons.backspace_outlined),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
 
-          const SizedBox(height: 16),
+              // Instant matching contact suggestion pills
+              if (matches.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 38,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: matches.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final contact = matches[index];
+                      return ActionChip(
+                        avatar: CircleAvatar(
+                          backgroundColor: scheme.primaryContainer,
+                          foregroundColor: scheme.onPrimaryContainer,
+                          child: Text(
+                            avatarInitials(contact.name),
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        label: Text('${contact.name} · ${contact.number}'),
+                        onPressed: () => widget.controller.dial(
+                          contact.number,
+                          displayName: contact.name,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
 
-          // Expressive 3x4 keypad
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final maxGridHeight = constraints.maxHeight.clamp(220.0, 340.0);
-                final rowHeight = (maxGridHeight - 36) / 4;
-                return Center(
-                  child: SizedBox(
-                    height: maxGridHeight,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var row = 0; row < 4; row++) ...[
-                          if (row > 0) const SizedBox(height: 12),
-                          SizedBox(
-                            height: rowHeight.clamp(52.0, 76.0),
-                            child: Row(
-                              children: [
-                                for (var col = 0; col < 3; col++) ...[
-                                  if (col > 0) const SizedBox(width: 12),
-                                  Expanded(
-                                    child: ExpressiveDialKey(
-                                      digit: _keys[row * 3 + col].$1,
-                                      letters: _keys[row * 3 + col].$2,
-                                      onPressed: () => widget.controller
-                                          .appendDialChar(
-                                        _keys[row * 3 + col].$1,
-                                      ),
-                                      onLongPress:
-                                          _keys[row * 3 + col].$1 == '0'
-                                              ? () => widget.controller
-                                                  .appendDialChar('+')
-                                              : null,
-                                    ),
+              SizedBox(height: vGap),
+
+              // Expressive 3x4 keypad that adapts gracefully down to minimum window height
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final availH = constraints.maxHeight;
+                    final rowGap = availH < 210 ? 6.0 : (availH < 270 ? 8.0 : 12.0);
+                    final colGap = narrow ? 8.0 : 12.0;
+                    final maxGridHeight = availH.clamp(0.0, 340.0);
+                    final rowHeight =
+                        ((maxGridHeight - rowGap * 3) / 4).clamp(36.0, 76.0);
+                    final totalHeight = rowHeight * 4 + rowGap * 3;
+                    return Center(
+                      child: SizedBox(
+                        height: totalHeight <= availH ? totalHeight : availH,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var row = 0; row < 4; row++) ...[
+                              if (row > 0) SizedBox(height: rowGap),
+                              Expanded(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxHeight: rowHeight),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (var col = 0; col < 3; col++) ...[
+                                        if (col > 0) SizedBox(width: colGap),
+                                        Expanded(
+                                          child: ExpressiveDialKey(
+                                            digit: _keys[row * 3 + col].$1,
+                                            letters: _keys[row * 3 + col].$2,
+                                            onPressed: () => widget.controller
+                                                .appendDialChar(
+                                              _keys[row * 3 + col].$1,
+                                            ),
+                                            onLongPress:
+                                                _keys[row * 3 + col].$1 == '0'
+                                                    ? () => widget.controller
+                                                        .appendDialChar('+')
+                                                    : null,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                ],
-                              ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              SizedBox(height: vGap),
+
+              // Primary expressive Call CTA + adaptive Redial button (never breaks single words)
+              Row(
+                children: [
+                  if (query.isEmpty && hasLastCall) ...[
+                    if (narrow)
+                      Tooltip(
+                        message: l10n.actionRedial,
+                        child: IconButton.filledTonal(
+                          style: IconButton.styleFrom(
+                            minimumSize: Size(ctaHeight, ctaHeight),
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius:
+                                  BorderRadius.circular(tokens.radiusLg),
                             ),
                           ),
-                        ],
-                      ],
+                          onPressed: widget.controller.redialLast,
+                          icon: const Icon(Icons.replay_rounded),
+                        ),
+                      )
+                    else
+                      FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: Size(56, ctaHeight),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.circular(tokens.radiusLg),
+                          ),
+                        ),
+                        onPressed: widget.controller.redialLast,
+                        icon: const Icon(Icons.replay_rounded),
+                        label: Text(
+                          l10n.actionRedial,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: tokens.callAccept,
+                        foregroundColor: tokens.onCallAccept,
+                        minimumSize: Size(0, ctaHeight),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        textStyle: context.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed:
+                          (query.isNotEmpty || hasLastCall) ? _triggerCall : null,
+                      icon: const Icon(Icons.call_rounded, size: 22),
+                      label: Text(
+                        l10n.actionCall,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Primary expressive Call CTA + optional Redial tonal icon button
-          Row(
-            children: [
-              if (query.isEmpty && hasLastCall) ...[
-                FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(56, 60),
-                    shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusLg),
-                    ),
-                  ),
-                  onPressed: widget.controller.redialLast,
-                  icon: const Icon(Icons.replay_rounded),
-                  label: Text(l10n.actionRedial),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: tokens.callAccept,
-                    foregroundColor: tokens.onCallAccept,
-                    minimumSize: const Size(0, 60),
-                    textStyle: context.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed:
-                      (query.isNotEmpty || hasLastCall) ? _triggerCall : null,
-                  icon: const Icon(Icons.call_rounded, size: 24),
-                  label: Text(l10n.actionCall),
-                ),
+                ],
               ),
+
+              if (!widget.isExpanded) ...[
+                SizedBox(height: short ? 8 : 12),
+                _CompactAudioSliders(controller: widget.controller),
+              ],
             ],
           ),
-
-          if (!widget.isExpanded) ...[
-            const SizedBox(height: 12),
-            _CompactAudioSliders(controller: widget.controller),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -366,46 +435,53 @@ class _CompactAudioSliders extends StatelessWidget {
     final scheme = context.colorScheme;
     final snap = controller.snapshot;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: ShapeDecoration(
-        color: scheme.surfaceContainerLow,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(context.sipTokens.radiusMd),
-        ),
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+        trackHeight: 4,
       ),
-      child: Row(
-        children: [
-          Tooltip(
-            message: l10n.audioSpeaker,
-            child: Icon(
-              Icons.volume_up_outlined,
-              size: 18,
-              color: scheme.onSurfaceVariant,
-            ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerLow,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(context.sipTokens.radiusMd),
           ),
-          Expanded(
-            child: Slider(
-              value: snap.speakerVolume,
-              onChanged: controller.setSpeakerVolume,
+        ),
+        child: Row(
+          children: [
+            Tooltip(
+              message: l10n.audioSpeaker,
+              child: Icon(
+                Icons.volume_up_outlined,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
-          Tooltip(
-            message: l10n.audioMicrophone,
-            child: Icon(
-              Icons.mic_none_rounded,
-              size: 18,
-              color: scheme.onSurfaceVariant,
+            Expanded(
+              child: Slider(
+                value: snap.speakerVolume,
+                onChanged: controller.setSpeakerVolume,
+              ),
             ),
-          ),
-          Expanded(
-            child: Slider(
-              value: snap.micVolume,
-              onChanged: controller.setMicVolume,
+            const SizedBox(width: 4),
+            Tooltip(
+              message: l10n.audioMicrophone,
+              child: Icon(
+                Icons.mic_none_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: Slider(
+                value: snap.micVolume,
+                onChanged: controller.setMicVolume,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -425,67 +501,87 @@ class _SupportingDialPane extends StatelessWidget {
         controller.contacts.where((c) => c.isFavorite).take(6).toList();
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       children: [
         // Audio quick mixer card
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.callAudioQuickControls,
-                  style: context.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.volume_up_outlined,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 84,
-                      child: Text(
-                        l10n.audioSpeaker,
-                        style: context.textTheme.bodyMedium,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+                trackHeight: 4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.callAudioQuickControls,
+                    style: context.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.volume_up_outlined,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: snap.speakerVolume,
-                        onChanged: controller.setSpeakerVolume,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.audioSpeaker,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.bodyMedium,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.mic_none_rounded,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 84,
-                      child: Text(
-                        l10n.audioMicrophone,
-                        style: context.textTheme.bodyMedium,
+                      Text(
+                        '${(snap.speakerVolume * 100).round()}%',
+                        style: context.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontFeatures: MaterialSipTheme.tabularFigures,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: snap.micVolume,
-                        onChanged: controller.setMicVolume,
+                    ],
+                  ),
+                  Slider(
+                    value: snap.speakerVolume,
+                    onChanged: controller.setSpeakerVolume,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.mic_none_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.audioMicrophone,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.bodyMedium,
+                        ),
+                      ),
+                      Text(
+                        '${(snap.micVolume * 100).round()}%',
+                        style: context.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontFeatures: MaterialSipTheme.tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: snap.micVolume,
+                    onChanged: controller.setMicVolume,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -511,9 +607,15 @@ class _SupportingDialPane extends StatelessWidget {
                       foregroundColor: scheme.onPrimaryContainer,
                       child: Text(avatarInitials(favorites[i].name)),
                     ),
-                    title: Text(favorites[i].name),
+                    title: Text(
+                      favorites[i].name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(
                       favorites[i].number,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFeatures: MaterialSipTheme.tabularFigures,
                       ),
@@ -553,10 +655,14 @@ class _SupportingDialPane extends StatelessWidget {
                         color: scheme.onTertiaryContainer,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        l10n.demoPanelTitle,
-                        style: context.textTheme.titleMedium?.copyWith(
-                          color: scheme.onTertiaryContainer,
+                      Expanded(
+                        child: Text(
+                          l10n.demoPanelTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textTheme.titleMedium?.copyWith(
+                            color: scheme.onTertiaryContainer,
+                          ),
                         ),
                       ),
                     ],

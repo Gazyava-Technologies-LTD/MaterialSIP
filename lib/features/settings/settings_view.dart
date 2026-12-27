@@ -60,9 +60,17 @@ class _SettingsViewState extends State<SettingsView> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 740),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-          children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 430;
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                narrow ? 14 : 20,
+                8,
+                narrow ? 14 : 20,
+                28,
+              ),
+              children: [
             // 1. SIP Accounts
             _SectionHeader(title: l10n.settingsSectionAccounts),
             Card(
@@ -72,10 +80,16 @@ class _SettingsViewState extends State<SettingsView> {
                   foregroundColor: scheme.onPrimaryContainer,
                   child: const Icon(Icons.manage_accounts_rounded),
                 ),
-                title: Text(l10n.accountsTitle),
+                title: Text(
+                  l10n.accountsTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 subtitle: Text(
                   widget.controller.activeAccount?.title ??
                       l10n.accountsEmptyTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () =>
@@ -99,16 +113,39 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                     const SizedBox(height: 10),
                     SegmentedButton<SipEngineMode>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        visualDensity: VisualDensity.compact,
+                      ),
                       segments: [
                         ButtonSegment(
                           value: SipEngineMode.pjsip,
-                          label: Text(l10n.settingsEnginePjsip),
-                          icon: const Icon(Icons.dns_outlined),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              l10n.settingsEnginePjsip,
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                          icon: narrow
+                              ? null
+                              : const Icon(Icons.dns_outlined, size: 18),
                         ),
                         ButtonSegment(
                           value: SipEngineMode.demo,
-                          label: Text(l10n.settingsEngineDemo),
-                          icon: const Icon(Icons.science_outlined),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              l10n.settingsEngineDemo,
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                          icon: narrow
+                              ? null
+                              : const Icon(Icons.science_outlined, size: 18),
                         ),
                       ],
                       selected: {settings.engineMode},
@@ -200,21 +237,54 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                     const SizedBox(height: 10),
                     SegmentedButton<ThemeMode>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        visualDensity: VisualDensity.compact,
+                      ),
                       segments: [
                         ButtonSegment(
                           value: ThemeMode.system,
-                          label: Text(l10n.settingsThemeSystem),
-                          icon: const Icon(Icons.brightness_auto_outlined),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              l10n.settingsThemeSystem,
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                          icon: narrow
+                              ? null
+                              : const Icon(Icons.brightness_auto_outlined,
+                                  size: 18),
                         ),
                         ButtonSegment(
                           value: ThemeMode.light,
-                          label: Text(l10n.settingsThemeLight),
-                          icon: const Icon(Icons.light_mode_outlined),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              l10n.settingsThemeLight,
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                          icon: narrow
+                              ? null
+                              : const Icon(Icons.light_mode_outlined, size: 18),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          label: Text(l10n.settingsThemeDark),
-                          icon: const Icon(Icons.dark_mode_outlined),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              l10n.settingsThemeDark,
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                          icon: narrow
+                              ? null
+                              : const Icon(Icons.dark_mode_outlined, size: 18),
                         ),
                       ],
                       selected: {settings.themeMode},
@@ -332,6 +402,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String?>(
+                      isExpanded: true,
                       initialValue: settings.localeCode,
                       decoration: InputDecoration(
                         labelText: l10n.settingsLanguage,
@@ -340,7 +411,11 @@ class _SettingsViewState extends State<SettingsView> {
                       items: [
                         DropdownMenuItem(
                           value: null,
-                          child: Text(l10n.settingsLanguageSystem),
+                          child: Text(
+                            l10n.settingsLanguageSystem,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         DropdownMenuItem(
                           value: 'ru',
@@ -378,6 +453,7 @@ class _SettingsViewState extends State<SettingsView> {
                   children: [
                     if (outputs.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: outputs.any(
                           (d) => d.id == settings.audioOutputDeviceId,
                         )
@@ -390,7 +466,11 @@ class _SettingsViewState extends State<SettingsView> {
                             .map(
                               (d) => DropdownMenuItem(
                                 value: d.id,
-                                child: Text(d.name),
+                                child: Text(
+                                  d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),
@@ -404,6 +484,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: outputs.any(
                           (d) => d.id == settings.audioRingDeviceId,
                         )
@@ -416,7 +497,11 @@ class _SettingsViewState extends State<SettingsView> {
                             .map(
                               (d) => DropdownMenuItem(
                                 value: d.id,
-                                child: Text(d.name),
+                                child: Text(
+                                  d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),
@@ -432,6 +517,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ],
                     if (inputs.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: inputs.any(
                           (d) => d.id == settings.audioInputDeviceId,
                         )
@@ -444,7 +530,11 @@ class _SettingsViewState extends State<SettingsView> {
                             .map(
                               (d) => DropdownMenuItem(
                                 value: d.id,
-                                child: Text(d.name),
+                                child: Text(
+                                  d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),
@@ -529,6 +619,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                     const SizedBox(height: 10),
                     SegmentedButton<RecordingFormat>(
+                      showSelectedIcon: false,
                       segments: const [
                         ButtonSegment(
                           value: RecordingFormat.wav,
@@ -551,6 +642,9 @@ class _SettingsViewState extends State<SettingsView> {
                       decoration: InputDecoration(
                         labelText: l10n.settingsRecordingFolder,
                         hintText: r'C:\Users\...\Recordings',
+                      ),
+                      onChanged: (v) => widget.controller.updateSettings(
+                        settings.copyWith(recordingFolder: v.trim()),
                       ),
                       onSubmitted: (v) => widget.controller.updateSettings(
                         settings.copyWith(recordingFolder: v.trim()),
@@ -591,6 +685,9 @@ class _SettingsViewState extends State<SettingsView> {
                         controller: _stunCtrl,
                         decoration: InputDecoration(
                           labelText: l10n.settingsStunServer,
+                        ),
+                        onChanged: (v) => widget.controller.updateSettings(
+                          settings.copyWith(stunServer: v.trim()),
                         ),
                         onSubmitted: (v) => widget.controller.updateSettings(
                           settings.copyWith(stunServer: v.trim()),
@@ -640,6 +737,8 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
           ],
+        );
+          },
         ),
       ),
     );

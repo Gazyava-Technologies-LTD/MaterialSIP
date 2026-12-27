@@ -82,33 +82,13 @@ class _RecentsViewState extends State<RecentsView> {
 
   Future<void> _saveToContacts(BuildContext context, CallLogEntry entry) async {
     final l10n = AppLocalizations.of(context);
-    final nameCtrl = TextEditingController(
-      text: entry.name.isNotEmpty ? entry.name : entry.number,
-    );
-    final saved = await showDialog<bool>(
+    final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.recentsAddToContacts),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: InputDecoration(labelText: l10n.contactsNameLabel),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.actionSave),
-          ),
-        ],
+      builder: (_) => _SaveContactNameDialog(
+        initialName: entry.name.isNotEmpty ? entry.name : entry.number,
       ),
     );
-    final name = nameCtrl.text.trim();
-    nameCtrl.dispose();
-    if (saved == true && name.isNotEmpty) {
+    if (name != null && name.isNotEmpty) {
       await widget.controller.saveContact(
         Contact(
           id: 'c-${DateTime.now().microsecondsSinceEpoch}',
@@ -126,13 +106,15 @@ class _RecentsViewState extends State<RecentsView> {
   void _showDetailSheet(BuildContext context, CallLogEntry entry) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: context.colorScheme.surfaceContainerLow,
       shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(context.sipTokens.radiusXl),
         ),
       ),
-      builder: (ctx) => Padding(
+      builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: _CallDetailPane(
           entry: entry,
@@ -502,22 +484,82 @@ class _MetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: context.textTheme.bodyMedium?.copyWith(
-            color: context.colorScheme.onSurfaceVariant,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: context.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
-        const Spacer(),
-        Flexible(
+        const SizedBox(width: 12),
+        Expanded(
           child: Text(
             value,
             textAlign: TextAlign.end,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: context.textTheme.titleSmall?.copyWith(
               fontFeatures: MaterialSipTheme.tabularFigures,
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SaveContactNameDialog extends StatefulWidget {
+  const _SaveContactNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_SaveContactNameDialog> createState() => _SaveContactNameDialogState();
+}
+
+class _SaveContactNameDialogState extends State<_SaveContactNameDialog> {
+  late final TextEditingController _nameCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isNarrowDialog = MediaQuery.sizeOf(context).width < 400;
+    return AlertDialog(
+      insetPadding: isNarrowDialog
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      title: Text(l10n.recentsAddToContacts),
+      content: TextField(
+        controller: _nameCtrl,
+        autofocus: true,
+        decoration: InputDecoration(labelText: l10n.contactsNameLabel),
+        onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_nameCtrl.text.trim()),
+          child: Text(l10n.actionSave),
         ),
       ],
     );

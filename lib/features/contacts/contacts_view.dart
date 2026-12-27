@@ -48,94 +48,16 @@ class _ContactsViewState extends State<ContactsView> {
   }
 
   Future<void> _openEditor(BuildContext context, {Contact? existing}) async {
-    final l10n = AppLocalizations.of(context);
-    final formKey = GlobalKey<FormState>();
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final numberCtrl = TextEditingController(text: existing?.number ?? '');
-    final notesCtrl = TextEditingController(text: existing?.notes ?? '');
-    var isFav = existing?.isFavorite ?? false;
-
-    final saved = await showDialog<bool>(
+    final contact = await showDialog<Contact>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(existing == null ? l10n.contactsAdd : l10n.contactsEdit),
-          content: SizedBox(
-            width: 400,
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: nameCtrl,
-                    autofocus: true,
-                    decoration:
-                        InputDecoration(labelText: l10n.contactsNameLabel),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? l10n.settingsValidationRequired
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: numberCtrl,
-                    decoration:
-                        InputDecoration(labelText: l10n.contactsNumberLabel),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? l10n.settingsValidationRequired
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration:
-                        InputDecoration(labelText: l10n.contactsNotesLabel),
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.contactsFavorite),
-                    value: isFav,
-                    onChanged: (v) => setDialogState(() => isFav = v),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n.actionCancel),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.of(ctx).pop(true);
-                }
-              },
-              child: Text(l10n.actionSave),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _ContactEditorDialog(existing: existing),
     );
-
-    if (saved == true) {
-      final contact = Contact(
-        id: existing?.id ?? 'c-${DateTime.now().microsecondsSinceEpoch}',
-        name: nameCtrl.text.trim(),
-        number: numberCtrl.text.trim(),
-        notes: notesCtrl.text.trim(),
-        isFavorite: isFav,
-      );
+    if (contact != null) {
       await widget.controller.saveContact(contact);
-      setState(() => _selectedId = contact.id);
+      if (mounted) {
+        setState(() => _selectedId = contact.id);
+      }
     }
-
-    nameCtrl.dispose();
-    numberCtrl.dispose();
-    notesCtrl.dispose();
   }
 
   Future<void> _confirmDelete(BuildContext context, Contact contact) async {
@@ -180,35 +102,52 @@ class _ContactsViewState extends State<ContactsView> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  decoration: InputDecoration(
-                    hintText: l10n.contactsSearchHint,
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            tooltip: l10n.actionClear,
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          )
-                        : null,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final narrow = c.maxWidth < 380;
+              return Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      decoration: InputDecoration(
+                        hintText: l10n.contactsSearchHint,
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                tooltip: l10n.actionClear,
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() {});
+                                },
+                                icon: const Icon(Icons.close_rounded),
+                              )
+                            : null,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
                   ),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.tonalIcon(
-                onPressed: () => _openEditor(context),
-                icon: const Icon(Icons.person_add_alt_1_rounded),
-                label: Text(l10n.actionAdd),
-              ),
-            ],
+                  const SizedBox(width: 8),
+                  if (narrow)
+                    IconButton.filledTonal(
+                      tooltip: l10n.contactsAdd,
+                      onPressed: () => _openEditor(context),
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                    )
+                  else
+                    FilledButton.tonalIcon(
+                      onPressed: () => _openEditor(context),
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                      label: Text(
+                        l10n.actionAdd,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         Expanded(
@@ -399,10 +338,14 @@ class _ContactsViewState extends State<ContactsView> {
                               children: [
                                 Text(
                                   selected.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: context.textTheme.headlineSmall,
                                 ),
                                 Text(
                                   selected.number,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: context.textTheme.bodyLarge?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                     fontFeatures:
@@ -484,6 +427,117 @@ class _ContactsViewState extends State<ContactsView> {
                     ],
                   ),
                 ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ContactEditorDialog extends StatefulWidget {
+  const _ContactEditorDialog({this.existing});
+
+  final Contact? existing;
+
+  @override
+  State<_ContactEditorDialog> createState() => _ContactEditorDialogState();
+}
+
+class _ContactEditorDialogState extends State<_ContactEditorDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _numberCtrl;
+  late final TextEditingController _notesCtrl;
+  late bool _isFav;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.existing?.name ?? '');
+    _numberCtrl = TextEditingController(text: widget.existing?.number ?? '');
+    _notesCtrl = TextEditingController(text: widget.existing?.notes ?? '');
+    _isFav = widget.existing?.isFavorite ?? false;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _numberCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isNarrowDialog = MediaQuery.sizeOf(context).width < 400;
+    return AlertDialog(
+      insetPadding: isNarrowDialog
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      title: Text(widget.existing == null ? l10n.contactsAdd : l10n.contactsEdit),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _nameCtrl,
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: l10n.contactsNameLabel),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? l10n.settingsValidationRequired
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _numberCtrl,
+                  decoration: InputDecoration(labelText: l10n.contactsNumberLabel),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? l10n.settingsValidationRequired
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _notesCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(labelText: l10n.contactsNotesLabel),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.contactsFavorite),
+                  value: _isFav,
+                  onChanged: (v) => setState(() => _isFav = v),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(
+                Contact(
+                  id: widget.existing?.id ??
+                      'c-${DateTime.now().microsecondsSinceEpoch}',
+                  name: _nameCtrl.text.trim(),
+                  number: _numberCtrl.text.trim(),
+                  notes: _notesCtrl.text.trim(),
+                  isFavorite: _isFav,
+                ),
+              );
+            }
+          },
+          child: Text(l10n.actionSave),
         ),
       ],
     );

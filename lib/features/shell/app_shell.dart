@@ -123,37 +123,111 @@ class _AppShellState extends State<AppShell> {
                         borderRadius: BorderRadius.circular(tokens.radiusMd),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 10,
+                          vertical: isCompact ? 8 : 10,
                         ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.error_outline_rounded,
-                              color: scheme.onErrorContainer,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                snap.registrationMessage.isNotEmpty
-                                    ? snap.registrationMessage
-                                    : (snap.engineError ?? l10n.statusError),
-                                style: context.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onErrorContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        child: constraints.maxWidth < 460
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 1),
+                                        child: Icon(
+                                          Icons.error_outline_rounded,
+                                          size: 20,
+                                          color: scheme.onErrorContainer,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          snap.registrationMessage.isNotEmpty
+                                              ? snap.registrationMessage
+                                              : (snap.engineError ??
+                                                  l10n.statusError),
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.textTheme.bodySmall
+                                              ?.copyWith(
+                                            color: scheme.onErrorContainer,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor:
+                                            scheme.onErrorContainer,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        minimumSize: const Size(0, 32),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed:
+                                          widget.controller.retryRegistration,
+                                      child: Text(
+                                        l10n.actionRetry,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline_rounded,
+                                    color: scheme.onErrorContainer,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      snap.registrationMessage.isNotEmpty
+                                          ? snap.registrationMessage
+                                          : (snap.engineError ??
+                                              l10n.statusError),
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          context.textTheme.bodySmall?.copyWith(
+                                        color: scheme.onErrorContainer,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: scheme.onErrorContainer,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
+                                    ),
+                                    onPressed:
+                                        widget.controller.retryRegistration,
+                                    child: Text(
+                                      l10n.actionRetry,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                foregroundColor: scheme.onErrorContainer,
-                              ),
-                              onPressed: widget.controller.retryRegistration,
-                              child: Text(l10n.actionRetry),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),

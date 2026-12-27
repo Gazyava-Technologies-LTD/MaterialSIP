@@ -89,157 +89,23 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
     CallSession call,
     List<CallSession> otherCalls,
   ) async {
-    final l10n = AppLocalizations.of(context);
-    final targetCtrl = TextEditingController();
-    var isAttended = false;
     final messenger = ScaffoldMessenger.of(context);
-
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          return AlertDialog(
-            title: Text(l10n.callTransferDialogTitle),
-            content: SizedBox(
-              width: 400,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (otherCalls.isNotEmpty) ...[
-                    Text(
-                      l10n.callTransferActiveLine,
-                      style: ctx.textTheme.labelLarge?.copyWith(
-                        color: ctx.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final peer in otherCalls)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: FilledButton.tonalIcon(
-                          onPressed: () async {
-                            Navigator.of(ctx).pop();
-                            await widget.controller.attendedTransfer(
-                              call.callId,
-                              peer.callId,
-                            );
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(l10n.snackbarTransferInitiated),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.swap_calls_rounded),
-                          label: Text(
-                            '${l10n.actionCompleteTransfer}: ${peer.displayTitle}',
-                          ),
-                        ),
-                      ),
-                    const Divider(height: 20),
-                  ],
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(l10n.callTransferTypeBlind),
-                        icon: const Icon(Icons.phone_forwarded_rounded),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(l10n.callTransferTypeAttended),
-                        icon: const Icon(Icons.swap_horiz_rounded),
-                      ),
-                    ],
-                    selected: {isAttended},
-                    onSelectionChanged: (sel) =>
-                        setDialogState(() => isAttended = sel.first),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: targetCtrl,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      labelText: l10n.callTransferTargetLabel,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(l10n.actionCancel),
-              ),
-              FilledButton(
-                onPressed: () async {
-                  final dest = targetCtrl.text.trim();
-                  if (dest.isEmpty) {
-                    return;
-                  }
-                  Navigator.of(ctx).pop();
-                  if (isAttended) {
-                    // Dial second line for consultation; user then completes transfer.
-                    await widget.controller.dial(dest);
-                  } else {
-                    await widget.controller.blindTransfer(call.callId, dest);
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(l10n.snackbarTransferInitiated)),
-                    );
-                  }
-                },
-                child: Text(
-                  isAttended ? l10n.actionCall : l10n.actionTransfer,
-                ),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _TransferCallDialog(
+        controller: widget.controller,
+        call: call,
+        otherCalls: otherCalls,
+        messenger: messenger,
       ),
     );
-    targetCtrl.dispose();
   }
 
   Future<void> _openAddCallDialog(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final destCtrl = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.callAddParticipantTitle),
-        content: SizedBox(
-          width: 380,
-          child: TextField(
-            controller: destCtrl,
-            autofocus: true,
-            decoration: InputDecoration(labelText: l10n.dialPlaceholder),
-            onSubmitted: (v) async {
-              if (v.trim().isNotEmpty) {
-                Navigator.of(ctx).pop();
-                await widget.controller.dial(v.trim());
-              }
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              final target = destCtrl.text.trim();
-              if (target.isEmpty) return;
-              Navigator.of(ctx).pop();
-              await widget.controller.dial(target);
-            },
-            icon: const Icon(Icons.add_call),
-            label: Text(l10n.actionCall),
-          ),
-        ],
-      ),
+      builder: (_) => _AddCallDialog(controller: widget.controller),
     );
-    destCtrl.dispose();
   }
 
   @override
@@ -553,15 +419,18 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
 
                       const SizedBox(height: 12),
 
-                      // Expressive 2x3 shape-morphing call controls grid
+                      // Expressive 2x3 shape-morphing call controls grid (fixed row extent prevents overflow)
                       if (!_showKeypad)
-                        GridView.count(
-                          crossAxisCount: 3,
+                        GridView(
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            mainAxisExtent: 84,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                          ),
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 1.22,
                           children: [
                             ExpressiveToggleControl(
                               icon: Icons.mic_none_rounded,
@@ -700,13 +569,16 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              GridView.count(
-                                crossAxisCount: 3,
+                              GridView(
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  mainAxisExtent: 46,
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                ),
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
-                                mainAxisSpacing: 8,
-                                crossAxisSpacing: 8,
-                                childAspectRatio: 2.1,
                                 children: [
                                   for (final d in _dtmfKeys)
                                     ExpressiveDialKey(
@@ -734,7 +606,7 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.error,
                   foregroundColor: scheme.onError,
-                  minimumSize: const Size(0, 60),
+                  minimumSize: const Size(0, 56),
                   textStyle: context.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -743,13 +615,235 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                   ),
                 ),
                 onPressed: () => widget.controller.hangupCall(focused.callId),
-                icon: const Icon(Icons.call_end_rounded, size: 26),
-                label: Text(l10n.actionHangup),
+                icon: const Icon(Icons.call_end_rounded, size: 24),
+                label: Text(
+                  l10n.actionHangup,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TransferCallDialog extends StatefulWidget {
+  const _TransferCallDialog({
+    required this.controller,
+    required this.call,
+    required this.otherCalls,
+    required this.messenger,
+  });
+
+  final AppController controller;
+  final CallSession call;
+  final List<CallSession> otherCalls;
+  final ScaffoldMessengerState messenger;
+
+  @override
+  State<_TransferCallDialog> createState() => _TransferCallDialogState();
+}
+
+class _TransferCallDialogState extends State<_TransferCallDialog> {
+  final TextEditingController _targetCtrl = TextEditingController();
+  bool _isAttended = false;
+
+  @override
+  void dispose() {
+    _targetCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isNarrowDialog = MediaQuery.sizeOf(context).width < 400;
+    return AlertDialog(
+      insetPadding: isNarrowDialog
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      title: Text(l10n.callTransferDialogTitle),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.otherCalls.isNotEmpty) ...[
+                Text(
+                  l10n.callTransferActiveLine,
+                  style: context.textTheme.labelLarge?.copyWith(
+                    color: context.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final peer in widget.otherCalls)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: FilledButton.tonalIcon(
+                      onPressed: () async {
+                        Navigator.of(context).pop();
+                        await widget.controller.attendedTransfer(
+                          widget.call.callId,
+                          peer.callId,
+                        );
+                        widget.messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.snackbarTransferInitiated),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.swap_calls_rounded),
+                      label: Text(
+                        '${l10n.actionCompleteTransfer}: ${peer.displayTitle}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                const Divider(height: 20),
+              ],
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  visualDensity: VisualDensity.compact,
+                ),
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        l10n.callTransferTypeBlind,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                    icon: isNarrowDialog
+                        ? null
+                        : const Icon(Icons.phone_forwarded_rounded, size: 18),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        l10n.callTransferTypeAttended,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                    icon: isNarrowDialog
+                        ? null
+                        : const Icon(Icons.swap_horiz_rounded, size: 18),
+                  ),
+                ],
+                selected: {_isAttended},
+                onSelectionChanged: (sel) =>
+                    setState(() => _isAttended = sel.first),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _targetCtrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: l10n.callTransferTargetLabel,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+        FilledButton(
+          onPressed: () async {
+            final dest = _targetCtrl.text.trim();
+            if (dest.isEmpty) {
+              return;
+            }
+            Navigator.of(context).pop();
+            if (_isAttended) {
+              await widget.controller.dial(dest);
+            } else {
+              await widget.controller.blindTransfer(widget.call.callId, dest);
+              widget.messenger.showSnackBar(
+                SnackBar(content: Text(l10n.snackbarTransferInitiated)),
+              );
+            }
+          },
+          child: Text(
+            _isAttended ? l10n.actionCall : l10n.actionTransfer,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddCallDialog extends StatefulWidget {
+  const _AddCallDialog({required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<_AddCallDialog> createState() => _AddCallDialogState();
+}
+
+class _AddCallDialogState extends State<_AddCallDialog> {
+  final TextEditingController _destCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _destCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final target = _destCtrl.text.trim();
+    if (target.isEmpty) return;
+    Navigator.of(context).pop();
+    await widget.controller.dial(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isNarrowDialog = MediaQuery.sizeOf(context).width < 400;
+    return AlertDialog(
+      insetPadding: isNarrowDialog
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      title: Text(l10n.callAddParticipantTitle),
+      content: SizedBox(
+        width: 380,
+        child: TextField(
+          controller: _destCtrl,
+          autofocus: true,
+          decoration: InputDecoration(labelText: l10n.dialPlaceholder),
+          onSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.actionCancel),
+        ),
+        FilledButton.icon(
+          onPressed: _submit,
+          icon: const Icon(Icons.add_call),
+          label: Text(l10n.actionCall),
+        ),
+      ],
     );
   }
 }

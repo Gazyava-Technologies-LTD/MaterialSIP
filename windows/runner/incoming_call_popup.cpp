@@ -272,7 +272,7 @@ void IncomingCallPopup::Paint(HDC hdc) {
     const float btn_y = static_cast<float>(h) - pad - btn_h;
     const float gap = 10.0f * s;
     const float avail_w = static_cast<float>(w) - 2.0f * pad - gap;
-    const float decline_w = avail_w * 0.38f;
+    const float decline_w = avail_w * 0.44f;
     const float answer_w = avail_w - decline_w;
 
     const Gdiplus::RectF decline_rf(pad, btn_y, decline_w, btn_h);

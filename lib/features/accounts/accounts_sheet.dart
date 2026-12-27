@@ -40,208 +40,274 @@ class _AccountsManagerSheet extends StatelessWidget {
         final accounts = controller.accounts;
         final snap = controller.snapshot;
 
+        final isShortWindow = MediaQuery.sizeOf(context).height < 640;
+
         return DraggableScrollableSheet(
-          initialChildSize: 0.65,
+          initialChildSize: isShortWindow ? 0.78 : 0.65,
           minChildSize: 0.4,
-          maxChildSize: 0.9,
+          maxChildSize: 0.92,
           expand: false,
           builder: (context, scrollController) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: scheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+            return LayoutBuilder(
+              builder: (context, sheetConstraints) {
+                final narrow = sheetConstraints.maxWidth < 390;
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    narrow ? 14 : 20,
+                    12,
+                    narrow ? 14 : 20,
+                    16,
                   ),
-                  const SizedBox(height: 16),
-                  Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Text(
-                          l10n.accountsTitle,
-                          style: context.textTheme.headlineSmall,
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: scheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                      FilledButton.tonalIcon(
-                        onPressed: () => showAccountEditorDialog(
-                          context,
-                          controller: controller,
-                        ),
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(l10n.accountsAdd),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (snap.isDemoMode) ...[
-                    Card(
-                      color: scheme.tertiaryContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.science_outlined,
-                                  color: scheme.onTertiaryContainer,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${l10n.demoPanelTitle} · ${l10n.demoModeSubtitle}',
-                                    style: context.textTheme.labelLarge?.copyWith(
-                                      color: scheme.onTertiaryContainer,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.accountsTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: narrow
+                                  ? context.textTheme.titleLarge
+                                  : context.textTheme.headlineSmall,
                             ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                ActionChip(
-                                  avatar: const Icon(Icons.call_received_rounded, size: 18),
-                                  label: Text(l10n.demoIncomingCall),
-                                  onPressed: () {
-                                    Navigator.of(context).pop();
-                                    controller.demoEngine?.simulateIncomingCall();
-                                  },
-                                ),
-                                ActionChip(
-                                  avatar: const Icon(Icons.warning_amber_rounded, size: 18),
-                                  label: Text(l10n.demoTriggerRegError),
-                                  onPressed: () {
-                                    controller.demoEngine?.simulateRegistrationError();
-                                  },
-                                ),
-                                ActionChip(
-                                  avatar: const Icon(Icons.check_circle_outline, size: 18),
-                                  label: Text(l10n.demoRestoreOnline),
-                                  onPressed: () {
-                                    controller.demoEngine?.restoreOnline();
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Expanded(
-                    child: accounts.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.alternate_email_rounded,
-                                    size: 40,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    l10n.accountsEmptyTitle,
-                                    style: context.textTheme.titleMedium,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    l10n.accountsEmptySubtitle,
-                                    style: context.textTheme.bodyMedium?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: narrow ? 12 : 16,
+                                vertical: 10,
                               ),
                             ),
-                          )
-                        : ListView.separated(
-                            controller: scrollController,
-                            itemCount: accounts.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final account = accounts[index];
-                              return Material(
-                                color: account.isActive
-                                    ? scheme.secondaryContainer
-                                    : scheme.surfaceContainer,
-                                shape: RoundedSuperellipseBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    context.sipTokens.radiusMd,
-                                  ),
-                                ),
-                                child: ListTile(
-                                  leading: Icon(
-                                    account.isActive
-                                        ? Icons.radio_button_checked_rounded
-                                        : Icons.radio_button_unchecked_rounded,
-                                    color: account.isActive
-                                        ? scheme.onSecondaryContainer
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                  title: Text(
-                                    account.title,
-                                    style: context.textTheme.titleMedium?.copyWith(
-                                      color: account.isActive
-                                          ? scheme.onSecondaryContainer
-                                          : scheme.onSurface,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${account.sipUri} · ${account.transport.name.toUpperCase()}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  onTap: () =>
-                                      controller.selectActiveAccount(account.id),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                            onPressed: () => showAccountEditorDialog(
+                              context,
+                              controller: controller,
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 20),
+                            label: Text(
+                              narrow ? l10n.actionAdd : l10n.accountsAdd,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView(
+                          controller: scrollController,
+                          children: [
+                            if (snap.isDemoMode) ...[
+                              Card(
+                                color: scheme.tertiaryContainer,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      IconButton(
-                                        tooltip: l10n.actionEdit,
-                                        icon: const Icon(Icons.edit_outlined),
-                                        onPressed: () => showAccountEditorDialog(
-                                          context,
-                                          controller: controller,
-                                          existing: account,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.science_outlined,
+                                            color: scheme.onTertiaryContainer,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              '${l10n.demoPanelTitle} · ${l10n.demoModeSubtitle}',
+                                              style: context
+                                                  .textTheme.labelLarge
+                                                  ?.copyWith(
+                                                color:
+                                                    scheme.onTertiaryContainer,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      IconButton(
-                                        tooltip: l10n.actionDelete,
-                                        icon: const Icon(Icons.delete_outline),
-                                        onPressed: () => _confirmDeleteAccount(
-                                          context,
-                                          controller,
-                                          account,
-                                        ),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          ActionChip(
+                                            avatar: const Icon(
+                                              Icons.call_received_rounded,
+                                              size: 18,
+                                            ),
+                                            label: Text(l10n.demoIncomingCall),
+                                            onPressed: () {
+                                              Navigator.of(context).pop();
+                                              controller.demoEngine
+                                                  ?.simulateIncomingCall();
+                                            },
+                                          ),
+                                          ActionChip(
+                                            avatar: const Icon(
+                                              Icons.warning_amber_rounded,
+                                              size: 18,
+                                            ),
+                                            label:
+                                                Text(l10n.demoTriggerRegError),
+                                            onPressed: () {
+                                              controller.demoEngine
+                                                  ?.simulateRegistrationError();
+                                            },
+                                          ),
+                                          ActionChip(
+                                            avatar: const Icon(
+                                              Icons.check_circle_outline,
+                                              size: 18,
+                                            ),
+                                            label: Text(l10n.demoRestoreOnline),
+                                            onPressed: () {
+                                              controller.demoEngine
+                                                  ?.restoreOnline();
+                                            },
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
                                 ),
-                              );
-                            },
-                          ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            if (accounts.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.alternate_email_rounded,
+                                      size: 40,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      l10n.accountsEmptyTitle,
+                                      style: context.textTheme.titleMedium,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      l10n.accountsEmptySubtitle,
+                                      style: context.textTheme.bodyMedium
+                                          ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              for (final account in accounts)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Material(
+                                    color: account.isActive
+                                        ? scheme.secondaryContainer
+                                        : scheme.surfaceContainer,
+                                    shape: RoundedSuperellipseBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        context.sipTokens.radiusMd,
+                                      ),
+                                    ),
+                                    child: ListTile(
+                                      contentPadding: const EdgeInsets.only(
+                                        left: 14,
+                                        right: 6,
+                                        top: 2,
+                                        bottom: 2,
+                                      ),
+                                      leading: Icon(
+                                        account.isActive
+                                            ? Icons
+                                                .radio_button_checked_rounded
+                                            : Icons
+                                                .radio_button_unchecked_rounded,
+                                        color: account.isActive
+                                            ? scheme.onSecondaryContainer
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      title: Text(
+                                        account.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.textTheme.titleMedium
+                                            ?.copyWith(
+                                          color: account.isActive
+                                              ? scheme.onSecondaryContainer
+                                              : scheme.onSurface,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        '${account.sipUri} · ${account.transport.name.toUpperCase()}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onTap: () => controller
+                                          .selectActiveAccount(account.id),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            tooltip: l10n.actionEdit,
+                                            icon:
+                                                const Icon(Icons.edit_outlined),
+                                            onPressed: () =>
+                                                showAccountEditorDialog(
+                                              context,
+                                              controller: controller,
+                                              existing: account,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            tooltip: l10n.actionDelete,
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                            ),
+                                            onPressed: () =>
+                                                _confirmDeleteAccount(
+                                              context,
+                                              controller,
+                                              account,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             );
           },
         );
@@ -423,7 +489,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isNarrowDialog = MediaQuery.sizeOf(context).width < 400;
     return AlertDialog(
+      insetPadding: isNarrowDialog
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       title: Text(
         widget.existing == null ? l10n.accountsAdd : l10n.accountsEdit,
       ),
@@ -511,6 +581,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<SipTransport>(
+                      isExpanded: true,
                       initialValue: _transport,
                       decoration:
                           InputDecoration(labelText: l10n.accountsTransport),
@@ -528,6 +599,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<SrtpMode>(
+                      isExpanded: true,
                       initialValue: _srtp,
                       decoration: InputDecoration(labelText: l10n.accountsSrtp),
                       items: [
@@ -568,28 +640,39 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           InputDecoration(labelText: l10n.accountsVoicemail),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _regRefreshCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: l10n.accountsRegisterRefresh,
-                            ),
+                    LayoutBuilder(
+                      builder: (context, c) {
+                        final regField = TextFormField(
+                          controller: _regRefreshCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: l10n.accountsRegisterRefresh,
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _keepAliveCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: l10n.accountsKeepAlive,
-                            ),
+                        );
+                        final kaField = TextFormField(
+                          controller: _keepAliveCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: l10n.accountsKeepAlive,
                           ),
-                        ),
-                      ],
+                        );
+                        if (c.maxWidth < 360) {
+                          return Column(
+                            children: [
+                              regField,
+                              const SizedBox(height: 12),
+                              kaField,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: regField),
+                            const SizedBox(width: 12),
+                            Expanded(child: kaField),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
                     SwitchListTile(

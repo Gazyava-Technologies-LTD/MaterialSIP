@@ -133,29 +133,50 @@ class IncomingCallCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: scheme.errorContainer,
                       foregroundColor: scheme.onErrorContainer,
-                      minimumSize: const Size(0, 52),
+                      minimumSize: const Size(0, 50),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       shape: RoundedSuperellipseBorder(
                         borderRadius: BorderRadius.circular(tokens.radiusMd),
                       ),
                     ),
                     onPressed: onDecline,
-                    icon: const Icon(Icons.call_end_rounded),
-                    label: Text(l10n.actionDecline),
+                    icon: const Icon(Icons.call_end_rounded, size: 20),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        l10n.actionDecline,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  flex: 2,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: tokens.callAccept,
                       foregroundColor: tokens.onCallAccept,
-                      minimumSize: const Size(0, 52),
+                      minimumSize: const Size(0, 50),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       shape: const StadiumBorder(),
                     ),
                     onPressed: onAnswer,
-                    icon: const Icon(Icons.call_rounded),
-                    label: Text(l10n.actionAnswer),
+                    icon: const Icon(Icons.call_rounded, size: 20),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        l10n.actionAnswer,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
                   ),
                 ),
               ],

@@ -102,35 +102,42 @@ class _ExpressiveDialKeyState extends State<ExpressiveDialKey> {
               onTap: widget.onPressed,
               onLongPress: widget.onLongPress,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      widget.digit,
-                      style: context.textTheme.headlineSmall?.copyWith(
-                        color: _pressed
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: MaterialSipTheme.tabularFigures,
-                        height: 1.05,
-                      ),
-                    ),
-                    if (widget.letters.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.letters,
-                        style: context.textTheme.labelSmall?.copyWith(
-                          color: _pressed
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurfaceVariant,
-                          letterSpacing: 1.1,
-                          fontSize: 10,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.digit,
+                          style: context.textTheme.headlineSmall?.copyWith(
+                            color: _pressed
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: MaterialSipTheme.tabularFigures,
+                            height: 1.05,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
+                        if (widget.letters.isNotEmpty) ...[
+                          const SizedBox(height: 1),
+                          Text(
+                            widget.letters,
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: _pressed
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                              letterSpacing: 1.1,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -192,52 +199,61 @@ class ExpressiveToggleControl extends StatelessWidget {
       toggled: isActive,
       enabled: enabled,
       label: label,
-      child: Tooltip(
-        message: label,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: disableAnim ? Duration.zero : tokens.expressiveMedium,
-              curve: tokens.expressiveStandardCurve,
-              width: 56,
-              height: 56,
-              decoration: ShapeDecoration(
-                color: bgColor,
-                shape: RoundedSuperellipseBorder(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            duration: disableAnim ? Duration.zero : tokens.expressiveMedium,
+            curve: tokens.expressiveStandardCurve,
+            width: 54,
+            height: 54,
+            decoration: ShapeDecoration(
+              color: bgColor,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(radius),
+              ),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                customBorder: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(radius),
                 ),
+                onTap: enabled ? onPressed : null,
+                child: Icon(
+                  isActive ? (activeIcon ?? icon) : icon,
+                  color: fgColor,
+                  size: 24,
+                ),
               ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(radius),
-                  ),
-                  onTap: enabled ? onPressed : null,
-                  child: Icon(
-                    isActive ? (activeIcon ?? icon) : icon,
-                    color: fgColor,
-                    size: 24,
+            ),
+          ),
+          MouseRegion(
+            cursor: enabled && onPressed != null
+                ? SystemMouseCursors.click
+                : SystemMouseCursors.basic,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: enabled ? onPressed : null,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: context.textTheme.labelSmall?.copyWith(
+                    color: enabled
+                        ? (isActive ? scheme.onSurface : scheme.onSurfaceVariant)
+                        : scheme.onSurface.withValues(alpha: 0.38),
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: context.textTheme.labelSmall?.copyWith(
-                color: enabled
-                    ? (isActive ? scheme.onSurface : scheme.onSurfaceVariant)
-                    : scheme.onSurface.withValues(alpha: 0.38),
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
