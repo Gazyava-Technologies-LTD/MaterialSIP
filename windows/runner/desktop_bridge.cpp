@@ -1,6 +1,11 @@
 #include "desktop_bridge.h"
 
+#include <mmsystem.h>
+
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 
 #include "resource.h"
@@ -255,6 +260,84 @@ void DesktopBridge::QuitApplication() {
   }
 }
 
+void DesktopBridge::PlayDtmfTone(const std::string& digit, double volume) {
+  if (digit.empty()) {
+    return;
+  }
+  double f1 = 0.0;
+  double f2 = 0.0;
+  switch (digit[0]) {
+    case '1': f1 = 697.0; f2 = 1209.0; break;
+    case '2': f1 = 697.0; f2 = 1336.0; break;
+    case '3': f1 = 697.0; f2 = 1477.0; break;
+    case '4': f1 = 770.0; f2 = 1209.0; break;
+    case '5': f1 = 770.0; f2 = 1336.0; break;
+    case '6': f1 = 770.0; f2 = 1477.0; break;
+    case '7': f1 = 852.0; f2 = 1209.0; break;
+    case '8': f1 = 852.0; f2 = 1336.0; break;
+    case '9': f1 = 852.0; f2 = 1477.0; break;
+    case '*': f1 = 941.0; f2 = 1209.0; break;
+    case '0': f1 = 941.0; f2 = 1336.0; break;
+    case '#': f1 = 941.0; f2 = 1477.0; break;
+    default: return;
+  }
+
+  constexpr uint32_t kSampleRate = 16000;
+  constexpr uint32_t kDurationMs = 110;
+  constexpr uint32_t kNumSamples = (kSampleRate * kDurationMs) / 1000;
+  constexpr uint32_t kDataSize = kNumSamples * 2;
+  constexpr double kPi2 = 6.28318530717958647692;
+  const double amp = std::clamp(volume, 0.0, 1.0) * 0.22 * 32767.0;
+
+  // Stop any currently playing memory sound before replacing buffer.
+  ::PlaySoundW(nullptr, nullptr, 0);
+  dtmf_wav_buffer_.assign(44 + kDataSize, 0);
+
+  auto write_u32 = [&](size_t off, uint32_t v) {
+    dtmf_wav_buffer_[off] = static_cast<uint8_t>(v & 0xFF);
+    dtmf_wav_buffer_[off + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+    dtmf_wav_buffer_[off + 2] = static_cast<uint8_t>((v >> 16) & 0xFF);
+    dtmf_wav_buffer_[off + 3] = static_cast<uint8_t>((v >> 24) & 0xFF);
+  };
+  auto write_u16 = [&](size_t off, uint16_t v) {
+    dtmf_wav_buffer_[off] = static_cast<uint8_t>(v & 0xFF);
+    dtmf_wav_buffer_[off + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+  };
+
+  std::memcpy(dtmf_wav_buffer_.data(), "RIFF", 4);
+  write_u32(4, 36 + kDataSize);
+  std::memcpy(dtmf_wav_buffer_.data() + 8, "WAVEfmt ", 8);
+  write_u32(16, 16);
+  write_u16(20, 1);  // PCM
+  write_u16(22, 1);  // Mono
+  write_u32(24, kSampleRate);
+  write_u32(28, kSampleRate * 2);
+  write_u16(32, 2);
+  write_u16(34, 16);
+  std::memcpy(dtmf_wav_buffer_.data() + 36, "data", 4);
+  write_u32(40, kDataSize);
+
+  const uint32_t fade_samples = (kSampleRate * 8) / 1000;
+  for (uint32_t i = 0; i < kNumSamples; ++i) {
+    double env = 1.0;
+    if (i < fade_samples) {
+      env = static_cast<double>(i) / static_cast<double>(fade_samples);
+    } else if (i > kNumSamples - fade_samples) {
+      env = static_cast<double>(kNumSamples - i) /
+            static_cast<double>(fade_samples);
+    }
+    const double t = static_cast<double>(i) / static_cast<double>(kSampleRate);
+    const double s =
+        0.5 * (std::sin(kPi2 * f1 * t) + std::sin(kPi2 * f2 * t)) * amp * env;
+    const auto sample =
+        static_cast<int16_t>(std::clamp(s, -32767.0, 32767.0));
+    write_u16(44 + i * 2, static_cast<uint16_t>(sample));
+  }
+
+  ::PlaySoundW(reinterpret_cast<LPCWSTR>(dtmf_wav_buffer_.data()), nullptr,
+               SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+}
+
 void DesktopBridge::HandleMethodCall(
     const flutter::MethodCall<flutter::EncodableValue>& call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
@@ -340,6 +423,22 @@ void DesktopBridge::HandleMethodCall(
 
   if (call.method_name() == "showMainWindow") {
     ShowMainWindow();
+    result->Success();
+    return;
+  }
+
+  if (call.method_name() == "playDtmfTone") {
+    if (args != nullptr) {
+      const std::string digit = GetStringArg(*args, "digit");
+      double vol = 0.85;
+      const auto it = args->find(flutter::EncodableValue("volume"));
+      if (it != args->end()) {
+        if (const auto* d = std::get_if<double>(&it->second)) {
+          vol = *d;
+        }
+      }
+      PlayDtmfTone(digit, vol);
+    }
     result->Success();
     return;
   }

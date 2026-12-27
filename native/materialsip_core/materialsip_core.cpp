@@ -345,8 +345,19 @@ class SipCall : public pj::Call {
     try {
       pj::CallInfo ci = getInfo();
       pj::AudDevManager& adm = pj::Endpoint::instance().audDevManager();
-      pj::AudioMedia& cap = adm.getCaptureDevMedia();
-      pj::AudioMedia& play = adm.getPlaybackDevMedia();
+
+      pj::AudioMedia* play = nullptr;
+      pj::AudioMedia* cap = nullptr;
+      try {
+        play = &adm.getPlaybackDevMedia();
+      } catch (const pj::Error& e) {
+        g_engine.EmitError("Playback audio device error: " + e.info());
+      }
+      try {
+        cap = &adm.getCaptureDevMedia();
+      } catch (const pj::Error& e) {
+        g_engine.EmitError("Capture audio device error: " + e.info());
+      }
 
       for (unsigned i = 0; i < ci.media.size(); ++i) {
         if (ci.media[i].type == PJMEDIA_TYPE_AUDIO &&
@@ -356,23 +367,29 @@ class SipCall : public pj::Call {
           call_med.adjustRxLevel(g_engine.speaker_volume * 1.25f);
           call_med.adjustTxLevel(g_engine.mic_volume *
                                  (g_engine.mic_boost ? 1.8f : 1.15f));
-          call_med.startTransmit(play);
-          if (is_muted_) {
-            try {
-              cap.stopTransmit(call_med);
-            } catch (...) {
+          if (play != nullptr) {
+            call_med.startTransmit(*play);
+          }
+          if (cap != nullptr) {
+            if (is_muted_) {
+              try {
+                cap->stopTransmit(call_med);
+              } catch (...) {
+              }
+            } else {
+              cap->startTransmit(call_med);
             }
-          } else {
-            cap.startTransmit(call_med);
           }
           if (is_recording_ && recorder_) {
             call_med.startTransmit(*recorder_);
-            if (!is_muted_) {
-              cap.startTransmit(*recorder_);
+            if (cap != nullptr && !is_muted_) {
+              cap->startTransmit(*recorder_);
             }
           }
         }
       }
+    } catch (const pj::Error& e) {
+      g_engine.EmitError("Audio routing error: " + e.info());
     } catch (...) {
     }
   }
@@ -560,8 +577,11 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     g_engine.endpoint->libCreate();
 
     pj::EpConfig ep_cfg;
-    ep_cfg.logConfig.level = 3;
+    ep_cfg.logConfig.level = 4;
     ep_cfg.logConfig.consoleLevel = 2;
+    if (const char* tmp = std::getenv("TEMP"); tmp != nullptr && tmp[0] != '\0') {
+      ep_cfg.logConfig.filename = std::string(tmp) + "\\materialsip_pjsip.log";
+    }
     ep_cfg.uaConfig.userAgent = "MaterialSIP/1.0";
     ep_cfg.uaConfig.maxCalls = 8;
 
@@ -572,6 +592,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
 
     ep_cfg.medConfig.noVad = !JsonGetBool(cfg, "vad", false);
     ep_cfg.medConfig.ecTailLen = JsonGetBool(cfg, "ec", true) ? 200 : 0;
+    ep_cfg.medConfig.sndAutoCloseTime = 5;
 
     g_engine.endpoint->libInit(ep_cfg);
 
@@ -696,6 +717,7 @@ MSIP_API int32_t msip_command(const char* json_payload) {
       acfg.presConfig.publishEnabled =
           JsonGetBool(json, "publishPresence", false);
 
+      acfg.mediaConfig.srtpSecureSignaling = 0;
       if (srtp == "optional") {
         acfg.mediaConfig.srtpUse = PJMEDIA_SRTP_OPTIONAL;
       } else if (srtp == "mandatory") {

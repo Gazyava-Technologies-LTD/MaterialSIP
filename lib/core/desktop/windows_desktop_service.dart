@@ -190,6 +190,20 @@ class WindowsDesktopService {
     }
   }
 
+  Future<void> playDtmfTone(String digit, {double? volume}) async {
+    if (!Platform.isWindows || !_attached || digit.isEmpty) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('playDtmfTone', {
+        'digit': digit[0],
+        'volume': volume ?? controller.settings.speakerVolume,
+      });
+    } on MissingPluginException {
+      // Ignore outside Windows host.
+    }
+  }
+
   Future<void> showMainWindow() async {
     if (!Platform.isWindows || !_attached) {
       return;

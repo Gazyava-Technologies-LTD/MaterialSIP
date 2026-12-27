@@ -15,6 +15,9 @@ Future<void> main() async {
   controller.onSnapshotUpdated = (snapshot) {
     desktopService.syncSnapshot(snapshot);
   };
+  controller.onPlayDtmfTone = (digit) {
+    desktopService.playDtmfTone(digit);
+  };
 
   await controller.init();
   await desktopService.attach();

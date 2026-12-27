@@ -35,6 +35,7 @@ class DesktopBridge {
   void ShowTrayContextMenu();
   void ShowMainWindow();
   void QuitApplication();
+  void PlayDtmfTone(const std::string& digit, double volume);
 
   HICON LoadStatusIcon(const std::string& status);
   static std::wstring Utf8ToWide(const std::string& utf8);
@@ -59,6 +60,7 @@ class DesktopBridge {
   std::wstring menu_simulate_label_ = L"Simulate incoming call";
   std::wstring menu_exit_label_ = L"Quit";
   bool menu_show_simulate_ = false;
+  std::vector<uint8_t> dtmf_wav_buffer_;
 };
 
 #endif  // RUNNER_DESKTOP_BRIDGE_H_

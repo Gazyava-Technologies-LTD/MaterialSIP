@@ -42,6 +42,9 @@ class AppController extends ChangeNotifier {
   /// Optional desktop integration hook notified when registration/call status changes.
   void Function(SipSnapshot snapshot)? onSnapshotUpdated;
 
+  /// Optional local keypad DTMF audio feedback hook.
+  void Function(String digit)? onPlayDtmfTone;
+
   static SipEngine _defaultEngineFactory(SipEngineMode mode) {
     return switch (mode) {
       SipEngineMode.pjsip => PjsipFfiEngine(),
@@ -172,6 +175,7 @@ class AppController extends ChangeNotifier {
 
   void appendDialChar(String ch) {
     _dialInput += ch;
+    onPlayDtmfTone?.call(ch);
     final activeCall = snapshot.primaryCall;
     if (activeCall != null && activeCall.state == CallState.active) {
       _engine?.sendDtmf(activeCall.callId, ch);
@@ -252,8 +256,12 @@ class AppController extends ChangeNotifier {
   Future<void> toggleHold(String callId) =>
       _engine?.toggleHold(callId) ?? Future.value();
 
-  Future<void> sendDtmf(String callId, String digits) =>
-      _engine?.sendDtmf(callId, digits) ?? Future.value();
+  Future<void> sendDtmf(String callId, String digits) {
+    if (digits.isNotEmpty) {
+      onPlayDtmfTone?.call(digits[0]);
+    }
+    return _engine?.sendDtmf(callId, digits) ?? Future.value();
+  }
 
   Future<void> blindTransfer(String callId, String destination) =>
       _engine?.blindTransfer(callId, destination) ?? Future.value();
