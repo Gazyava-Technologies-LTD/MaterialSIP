@@ -1,0 +1,29 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'app/app.dart';
+import 'core/app_controller.dart';
+import 'core/desktop/windows_desktop_service.dart';
+import 'core/storage/app_database.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final database = await AppDatabase.open();
+  final controller = AppController(database: database);
+  final desktopService = WindowsDesktopService(controller: controller);
+
+  controller.onSnapshotUpdated = (snapshot) {
+    desktopService.syncSnapshot(snapshot);
+  };
+
+  await controller.init();
+  await desktopService.attach();
+  await desktopService.syncSnapshot(controller.snapshot);
+
+  runApp(
+    MaterialSipApp(
+      controller: controller,
+      desktopService: desktopService,
+    ),
+  );
+}

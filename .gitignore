@@ -1,0 +1,40 @@
+# Reference folders (local copies, may contain personal MicroSIP.ini credentials & logs)
+MicroSIP/
+MicroSIP2/
+
+# Secrets and local environment files
+.env
+.env.*
+*.pem
+*.key
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Windows / Visual Studio / CMake / Native builds
+native/build/
+native/third_party/
+*.dll
+*.pdb
+*.lib
+*.exp
+*.obj
+*.exe
+!windows/runner/resources/*.ico
+.vs/
+*.user
+*.suo
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
