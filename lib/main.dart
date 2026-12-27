@@ -8,6 +8,11 @@ import 'core/storage/app_database.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Keep decoded image cache tight (MaterialSIP has minimal raster assets).
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 32
+    ..maximumSizeBytes = 12 * 1024 * 1024;
+
   final database = await AppDatabase.open();
   final controller = AppController(database: database);
   final desktopService = WindowsDesktopService(controller: controller);

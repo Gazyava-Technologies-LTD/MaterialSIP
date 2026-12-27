@@ -32,6 +32,8 @@ class DesktopBridge {
   void EnsureTrayCreated();
   void RemoveTray();
   void UpdateTrayIcon(const std::string& status, const std::wstring& tooltip);
+  void ApplyThemeToWindowAndMenus();
+  static bool IsSystemDarkMode();
   void ShowTrayContextMenu();
   void ShowMainWindow();
   void QuitApplication();
@@ -47,6 +49,8 @@ class DesktopBridge {
 
   bool minimize_to_tray_ = true;
   bool always_on_top_ = false;
+  bool follow_system_theme_ = true;
+  bool explicit_dark_mode_ = false;
   bool quitting_ = false;
   int min_width_logical_ = 340;
   int min_height_logical_ = 560;

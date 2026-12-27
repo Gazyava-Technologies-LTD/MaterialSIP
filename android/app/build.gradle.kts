@@ -63,6 +63,10 @@ android {
         versionName = flutter.versionName
     }
 
+    androidResources {
+        localeFilters += listOf("en", "ru", "lv")
+    }
+
     // Optional native PJSIP Android libraries built per ABI (arm64-v8a, armeabi-v7a, x86_64).
     sourceSets {
         getByName("main") {
@@ -91,14 +95,19 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // Deflate-compress native libraries (.so) inside APK to drastically reduce download size.
+            useLegacyPackaging = true
         }
     }
 }

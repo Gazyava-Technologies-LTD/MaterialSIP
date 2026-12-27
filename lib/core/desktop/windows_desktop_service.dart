@@ -9,9 +9,10 @@ import '../app_controller.dart';
 import '../models/sip_models.dart';
 import '../sip/sip_engine.dart';
 
-/// Bridges Flutter state to the lightweight native Win32 System Tray,
+/// Bridges Flutter state to the lightweight native system tray,
 /// window behavior (minimize-to-tray, always-on-top, min size), and
-/// standalone always-on-top Incoming Call popup window.
+/// standalone always-on-top Incoming Call popup window (Windows Win32 and
+/// Linux/KDE StatusNotifierItem + dbusmenu).
 class WindowsDesktopService {
   WindowsDesktopService({required this.controller});
 
@@ -26,10 +27,12 @@ class WindowsDesktopService {
   AppLocalizations? _lastL10n;
   ThemeData? _lastTheme;
 
+  bool get _isSupportedDesktop => Platform.isWindows || Platform.isLinux;
+
   bool get isNativePopupActive => Platform.isWindows && _popupVisible;
 
   Future<void> attach() async {
-    if (!Platform.isWindows || _attached) {
+    if (!_isSupportedDesktop || _attached) {
       return;
     }
     _attached = true;
@@ -43,7 +46,7 @@ class WindowsDesktopService {
   ) async {
     _lastL10n = l10n;
     _lastTheme = theme;
-    if (!Platform.isWindows || !_attached) {
+    if (!_isSupportedDesktop || !_attached) {
       return;
     }
     await syncWindowBehavior();
@@ -51,7 +54,7 @@ class WindowsDesktopService {
   }
 
   Future<void> syncWindowBehavior() async {
-    if (!Platform.isWindows || !_attached) {
+    if (!_isSupportedDesktop || !_attached) {
       return;
     }
     try {
@@ -60,6 +63,9 @@ class WindowsDesktopService {
         'alwaysOnTop': controller.settings.alwaysOnTop,
         'minWidth': 340,
         'minHeight': 560,
+        'isDark': _lastTheme?.brightness == Brightness.dark,
+        'followSystemTheme':
+            controller.settings.themeMode == ThemeMode.system,
       });
     } on MissingPluginException {
       // Safe no-op in widget tests or unsupported hosts.
@@ -67,7 +73,7 @@ class WindowsDesktopService {
   }
 
   Future<void> syncSnapshot(SipSnapshot snapshot) async {
-    if (!Platform.isWindows || !_attached) {
+    if (!_isSupportedDesktop || !_attached) {
       return;
     }
 
@@ -104,8 +110,15 @@ class WindowsDesktopService {
         'simulateLabel': l10n?.traySimulateIncoming ?? 'Simulate incoming call',
         'exitLabel': l10n?.trayExit ?? 'Quit',
         'showSimulate': snapshot.isDemoMode,
+        'isDark': _lastTheme?.brightness == Brightness.dark,
+        'followSystemTheme':
+            controller.settings.themeMode == ThemeMode.system,
       });
     } on MissingPluginException {
+      return;
+    }
+
+    if (!Platform.isWindows) {
       return;
     }
 
@@ -218,7 +231,7 @@ class WindowsDesktopService {
   }
 
   Future<void> showMainWindow() async {
-    if (!Platform.isWindows || !_attached) {
+    if (!_isSupportedDesktop || !_attached) {
       return;
     }
     try {

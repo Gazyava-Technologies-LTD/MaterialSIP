@@ -1,5 +1,6 @@
 #include "desktop_bridge.h"
 
+#include <dwmapi.h>
 #include <mmsystem.h>
 
 #include <algorithm>
@@ -17,6 +18,37 @@ constexpr UINT kTrayIconId = 1001;
 constexpr UINT kCmdTrayShow = 2001;
 constexpr UINT kCmdTraySimulate = 2002;
 constexpr UINT kCmdTrayExit = 2003;
+
+// Windows 10 1903+ / Windows 11 undocumented uxtheme ordinals for native
+// dark/light Win32 popup context menus.
+enum class PreferredAppMode : int {
+  kDefault = 0,
+  kAllowDark = 1,
+  kForceDark = 2,
+  kForceLight = 3,
+};
+
+using SetPreferredAppModeFn = PreferredAppMode(WINAPI*)(PreferredAppMode);
+using FlushMenuThemesFn = void(WINAPI*)();
+
+void ApplyWin32MenuTheme(bool use_dark) {
+  static HMODULE uxtheme = ::LoadLibraryW(L"uxtheme.dll");
+  if (uxtheme == nullptr) {
+    return;
+  }
+  static auto set_preferred_app_mode =
+      reinterpret_cast<SetPreferredAppModeFn>(
+          ::GetProcAddress(uxtheme, MAKEINTRESOURCEA(135)));
+  static auto flush_menu_themes = reinterpret_cast<FlushMenuThemesFn>(
+      ::GetProcAddress(uxtheme, MAKEINTRESOURCEA(136)));
+  if (set_preferred_app_mode != nullptr) {
+    set_preferred_app_mode(use_dark ? PreferredAppMode::kForceDark
+                                    : PreferredAppMode::kForceLight);
+  }
+  if (flush_menu_themes != nullptr) {
+    flush_menu_themes();
+  }
+}
 
 std::string GetStringArg(const flutter::EncodableMap& map, const char* key,
                          const std::string& fallback = "") {
@@ -104,6 +136,7 @@ DesktopBridge::DesktopBridge(HWND main_hwnd, flutter::FlutterEngine* engine)
       });
 
   EnsureTrayCreated();
+  ApplyThemeToWindowAndMenus();
 }
 
 DesktopBridge::~DesktopBridge() {
@@ -205,7 +238,37 @@ void DesktopBridge::UpdateTrayIcon(const std::string& status,
   ::Shell_NotifyIconW(NIM_MODIFY, &tray_data_);
 }
 
+bool DesktopBridge::IsSystemDarkMode() {
+  DWORD value = 1;  // 1 = Light, 0 = Dark
+  DWORD size = sizeof(value);
+  const LONG status = ::RegGetValueW(
+      HKEY_CURRENT_USER,
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size);
+  if (status != ERROR_SUCCESS) {
+    return false;
+  }
+  return value == 0;
+}
+
+void DesktopBridge::ApplyThemeToWindowAndMenus() {
+  const bool use_dark =
+      follow_system_theme_ ? IsSystemDarkMode() : explicit_dark_mode_;
+  ApplyWin32MenuTheme(use_dark);
+  if (main_hwnd_ != nullptr) {
+    const BOOL dark_attr = use_dark ? TRUE : FALSE;
+    // DWMWA_USE_IMMERSIVE_DARK_MODE is 20 on Windows 10 20H1+ / 11 (19 earlier).
+    if (FAILED(::DwmSetWindowAttribute(main_hwnd_, 20, &dark_attr,
+                                       sizeof(dark_attr)))) {
+      ::DwmSetWindowAttribute(main_hwnd_, 19, &dark_attr, sizeof(dark_attr));
+    }
+  }
+}
+
 void DesktopBridge::ShowTrayContextMenu() {
+  // Always sync popup menu colors with the current system/app theme right before opening.
+  ApplyThemeToWindowAndMenus();
+
   HMENU menu = ::CreatePopupMenu();
   if (menu == nullptr) {
     return;
@@ -407,11 +470,15 @@ void DesktopBridge::HandleMethodCall(
       always_on_top_ = GetBoolArg(*args, "alwaysOnTop", always_on_top_);
       min_width_logical_ = GetIntArg(*args, "minWidth", min_width_logical_);
       min_height_logical_ = GetIntArg(*args, "minHeight", min_height_logical_);
+      follow_system_theme_ =
+          GetBoolArg(*args, "followSystemTheme", follow_system_theme_);
+      explicit_dark_mode_ = GetBoolArg(*args, "isDark", explicit_dark_mode_);
       if (main_hwnd_ != nullptr) {
         ::SetWindowPos(main_hwnd_,
                        always_on_top_ ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0,
                        0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
       }
+      ApplyThemeToWindowAndMenus();
     }
     result->Success();
     return;
@@ -428,6 +495,10 @@ void DesktopBridge::HandleMethodCall(
           GetStringArg(*args, "simulateLabel", "Simulate incoming call"));
       menu_exit_label_ = Utf8ToWide(GetStringArg(*args, "exitLabel", "Quit"));
       menu_show_simulate_ = GetBoolArg(*args, "showSimulate", false);
+      follow_system_theme_ =
+          GetBoolArg(*args, "followSystemTheme", follow_system_theme_);
+      explicit_dark_mode_ = GetBoolArg(*args, "isDark", explicit_dark_mode_);
+      ApplyThemeToWindowAndMenus();
       UpdateTrayIcon(status, tooltip);
     }
     result->Success();
@@ -536,6 +607,13 @@ std::optional<LRESULT> DesktopBridge::HandleWindowMessage(HWND hwnd,
       mmi->ptMinTrackSize.x = static_cast<LONG>(min_width_logical_ * scale);
       mmi->ptMinTrackSize.y = static_cast<LONG>(min_height_logical_ * scale);
       return 0;
+    }
+    case WM_SETTINGCHANGE: {
+      if (lparam != 0 &&
+          wcscmp(reinterpret_cast<LPCWSTR>(lparam), L"ImmersiveColorSet") == 0) {
+        ApplyThemeToWindowAndMenus();
+      }
+      return std::nullopt;
     }
     case WM_CLOSE: {
       if (minimize_to_tray_ && !quitting_ && tray_created_) {

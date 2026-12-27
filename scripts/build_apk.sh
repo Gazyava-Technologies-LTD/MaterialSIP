@@ -53,19 +53,19 @@ mkdir -p "$OUTPUT_DIR"
 cd "$REPO_ROOT"
 
 if [[ "$MODE" == "aab" ]]; then
-  flutter build appbundle --release -t lib/main.dart
+  flutter build appbundle --release -t lib/main.dart --obfuscate --split-debug-info=build/app/outputs/symbols
   DST="$OUTPUT_DIR/materialsip-${APP_VER}-android.aab"
   cp -f build/app/outputs/bundle/release/app-release.aab "$DST"
   (cd "$OUTPUT_DIR" && sha256sum "$(basename "$DST")" > "$(basename "$DST").sha256")
   echo "Built AAB -> $DST"
 elif [[ "$MODE" == "universal" ]]; then
-  flutter build apk --release -t lib/main.dart
+  flutter build apk --release -t lib/main.dart --obfuscate --split-debug-info=build/app/outputs/symbols
   DST="$OUTPUT_DIR/materialsip-${APP_VER}-android-universal.apk"
   cp -f build/app/outputs/flutter-apk/app-release.apk "$DST"
   (cd "$OUTPUT_DIR" && sha256sum "$(basename "$DST")" > "$(basename "$DST").sha256")
   echo "Built universal APK -> $DST"
 else
-  flutter build apk --release --split-per-abi -t lib/main.dart
+  flutter build apk --release --split-per-abi -t lib/main.dart --obfuscate --split-debug-info=build/app/outputs/symbols
   SUM_FILE="$OUTPUT_DIR/materialsip-${APP_VER}-android-apks.sha256"
   : > "$SUM_FILE"
   for abi in arm64-v8a armeabi-v7a x86_64; do

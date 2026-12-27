@@ -624,7 +624,9 @@ void StartAudioMeterThread() {
   g_engine.meter_thread = std::thread([]() {
     bool was_active = false;
     while (g_engine.meter_running.load()) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(60));
+      // Poll at 60 ms only while a call is live; sleep longer when idle to save CPU/RAM.
+      std::this_thread::sleep_for(
+          std::chrono::milliseconds(was_active ? 60 : 400));
       if (!g_engine.meter_running.load()) {
         break;
       }
@@ -706,7 +708,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     g_engine.endpoint->libCreate();
 
     pj::EpConfig ep_cfg;
-    ep_cfg.logConfig.level = 4;
+    ep_cfg.logConfig.level = 3;
     ep_cfg.logConfig.consoleLevel = 2;
 #ifdef _WIN32
     if (const char* tmp = std::getenv("TEMP"); tmp != nullptr && tmp[0] != '\0') {
@@ -732,7 +734,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
 
     ep_cfg.medConfig.noVad = !JsonGetBool(cfg, "vad", false);
     ep_cfg.medConfig.ecTailLen = JsonGetBool(cfg, "ec", true) ? 200 : 0;
-    ep_cfg.medConfig.sndAutoCloseTime = 5;
+    ep_cfg.medConfig.sndAutoCloseTime = 2;
 
     g_engine.endpoint->libInit(ep_cfg);
 

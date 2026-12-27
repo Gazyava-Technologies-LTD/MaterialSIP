@@ -28,7 +28,7 @@ try {
 
   if ($AppBundle) {
     Write-Host 'Building signed Android App Bundle (.aab)...' -ForegroundColor Cyan
-    flutter build appbundle --release -t lib/main.dart
+    flutter build appbundle --release -t lib/main.dart --obfuscate --split-debug-info=build/app/outputs/symbols
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $srcAab = Join-Path $RepoRoot 'build\app\outputs\bundle\release\app-release.aab'
@@ -42,7 +42,7 @@ try {
 
   if ($Universal) {
     Write-Host 'Building universal signed Android APK...' -ForegroundColor Cyan
-    flutter build apk --release -t lib/main.dart
+    flutter build apk --release -t lib/main.dart --obfuscate --split-debug-info=build/app/outputs/symbols
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $srcApk = Join-Path $RepoRoot 'build\app\outputs\flutter-apk\app-release.apk'
@@ -55,7 +55,7 @@ try {
   }
 
   Write-Host 'Building signed Android APKs with ABI split (arm64-v8a, armeabi-v7a, x86_64)...' -ForegroundColor Cyan
-  flutter build apk --release --split-per-abi -t lib/main.dart
+  flutter build apk --release --split-per-abi -t lib/main.dart --obfuscate --split-debug-info=build/app/outputs/symbols
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   $apkDir = Join-Path $RepoRoot 'build\app\outputs\flutter-apk'
