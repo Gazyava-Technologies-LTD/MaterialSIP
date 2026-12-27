@@ -181,27 +181,25 @@ class _RecentsViewState extends State<RecentsView> {
             ],
           ),
         ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              for (final f in _RecentsFilter.values) ...[
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    selected: _filter == f,
-                    label: Text(switch (f) {
-                      _RecentsFilter.all => l10n.recentsFilterAll,
-                      _RecentsFilter.missed => l10n.recentsFilterMissed,
-                      _RecentsFilter.incoming => l10n.recentsFilterIncoming,
-                      _RecentsFilter.outgoing => l10n.recentsFilterOutgoing,
-                    }),
-                    onSelected: (_) => setState(() => _filter = f),
-                  ),
+              for (final f in _RecentsFilter.values)
+                FilterChip(
+                  visualDensity: VisualDensity.compact,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  selected: _filter == f,
+                  label: Text(switch (f) {
+                    _RecentsFilter.all => l10n.recentsFilterAll,
+                    _RecentsFilter.missed => l10n.recentsFilterMissed,
+                    _RecentsFilter.incoming => l10n.recentsFilterIncoming,
+                    _RecentsFilter.outgoing => l10n.recentsFilterOutgoing,
+                  }),
+                  onSelected: (_) => setState(() => _filter = f),
                 ),
-              ],
             ],
           ),
         ),

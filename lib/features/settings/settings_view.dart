@@ -584,11 +584,14 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                     const SizedBox(height: 8),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         for (final codec in _availableCodecs)
                           FilterChip(
+                            visualDensity: VisualDensity.compact,
+                            labelPadding:
+                                const EdgeInsets.symmetric(horizontal: 4),
                             selected: settings.enabledCodecs.contains(codec),
                             label: Text(codec.split('/').first),
                             onSelected: (enabled) {

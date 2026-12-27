@@ -37,35 +37,91 @@ class DemoSipEngine implements SipEngine {
     ('Support Desk', '301'),
   ];
 
-  static const _demoAudioDevices = [
-    AudioDevice(
-      id: 'default',
-      name: 'Windows Default Audio',
-      isInput: true,
-      isOutput: true,
-      isDefault: true,
-    ),
-    AudioDevice(
-      id: 'mic_usb',
-      name: 'Studio USB Microphone',
-      isInput: true,
-      isOutput: false,
-    ),
-    AudioDevice(
-      id: 'headset_bt',
-      name: 'Hands-Free Headset (WASAPI)',
-      isInput: true,
-      isOutput: true,
-    ),
-    AudioDevice(
-      id: 'spk_desk',
-      name: 'Desktop Monitor Speakers',
-      isInput: false,
-      isOutput: true,
-    ),
-  ];
+  static List<AudioDevice> _buildDemoAudioDevices() {
+    if (Platform.isWindows) {
+      return const [
+        AudioDevice(
+          id: 'default',
+          name: 'Windows Default Audio',
+          isInput: true,
+          isOutput: true,
+          isDefault: true,
+        ),
+        AudioDevice(
+          id: 'mic_usb',
+          name: 'Studio USB Microphone',
+          isInput: true,
+          isOutput: false,
+        ),
+        AudioDevice(
+          id: 'headset_bt',
+          name: 'Hands-Free Headset (WASAPI)',
+          isInput: true,
+          isOutput: true,
+        ),
+        AudioDevice(
+          id: 'spk_desk',
+          name: 'Desktop Monitor Speakers',
+          isInput: false,
+          isOutput: true,
+        ),
+      ];
+    }
+    if (Platform.isAndroid || Platform.isIOS) {
+      return const [
+        AudioDevice(
+          id: 'default',
+          name: 'System Default Audio',
+          isInput: true,
+          isOutput: true,
+          isDefault: true,
+        ),
+        AudioDevice(
+          id: 'earpiece',
+          name: 'Phone Earpiece / Speaker',
+          isInput: true,
+          isOutput: true,
+        ),
+        AudioDevice(
+          id: 'headset_bt',
+          name: 'Bluetooth Headset',
+          isInput: true,
+          isOutput: true,
+        ),
+      ];
+    }
+    return const [
+      AudioDevice(
+        id: 'default',
+        name: 'System Default Audio',
+        isInput: true,
+        isOutput: true,
+        isDefault: true,
+      ),
+      AudioDevice(
+        id: 'mic_usb',
+        name: 'Studio USB Microphone',
+        isInput: true,
+        isOutput: false,
+      ),
+      AudioDevice(
+        id: 'headset_bt',
+        name: 'Bluetooth Headset',
+        isInput: true,
+        isOutput: true,
+      ),
+      AudioDevice(
+        id: 'spk_desk',
+        name: 'Desktop Speakers',
+        isInput: false,
+        isOutput: true,
+      ),
+    ];
+  }
 
-  SipSnapshot _snapshot = const SipSnapshot(
+  static final List<AudioDevice> _demoAudioDevices = _buildDemoAudioDevices();
+
+  SipSnapshot _snapshot = SipSnapshot(
     registrationStatus: RegistrationStatus.offline,
     audioDevices: _demoAudioDevices,
     isDemoMode: true,
