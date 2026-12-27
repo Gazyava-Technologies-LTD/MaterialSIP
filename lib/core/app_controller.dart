@@ -45,6 +45,9 @@ class AppController extends ChangeNotifier {
   /// Optional local keypad DTMF audio feedback hook.
   void Function(String digit)? onPlayDtmfTone;
 
+  /// Optional call hangup tone hook (MicroSIP-style 1200 Hz beep on disconnect).
+  void Function()? onPlayHangupTone;
+
   static SipEngine _defaultEngineFactory(SipEngineMode mode) {
     return switch (mode) {
       SipEngineMode.pjsip => PjsipFfiEngine(),
@@ -139,6 +142,9 @@ class AppController extends ChangeNotifier {
         return;
       }
       _callLogs = [enriched, ..._callLogs];
+      if (enriched.direction != CallDirection.missed) {
+        onPlayHangupTone?.call();
+      }
       notifyListeners();
     });
 

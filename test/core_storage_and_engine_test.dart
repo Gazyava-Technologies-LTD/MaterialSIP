@@ -212,5 +212,23 @@ void main() {
       expect(controller.snapshot.liveCalls, isEmpty);
       expect(controller.callLogs.first.sipInfo, contains('405'));
     });
+    test('plays hangup tone on completed calls but not on missed calls', () async {
+      var hangupBeeps = 0;
+      controller.onPlayHangupTone = () => hangupBeeps++;
+
+      // Declined incoming call -> missed, no hangup beep
+      final incomingId = engine.simulateIncomingCall(number: '111', name: 'Test');
+      await Future<void>.delayed(Duration.zero);
+      await controller.declineCall(incomingId);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(hangupBeeps, 0);
+
+      // Connected outgoing call -> hangup plays beep once
+      final outId = await controller.dial('601');
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await controller.hangupCall(outId!);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(hangupBeeps, 1);
+    });
   });
 }

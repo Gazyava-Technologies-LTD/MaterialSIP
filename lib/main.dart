@@ -18,6 +18,9 @@ Future<void> main() async {
   controller.onPlayDtmfTone = (digit) {
     desktopService.playDtmfTone(digit);
   };
+  controller.onPlayHangupTone = () {
+    desktopService.playHangupTone();
+  };
 
   await controller.init();
   await desktopService.attach();

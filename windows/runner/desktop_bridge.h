@@ -36,6 +36,7 @@ class DesktopBridge {
   void ShowMainWindow();
   void QuitApplication();
   void PlayDtmfTone(const std::string& digit, double volume);
+  void PlayHangupTone(double volume);
 
   HICON LoadStatusIcon(const std::string& status);
   static std::wstring Utf8ToWide(const std::string& utf8);

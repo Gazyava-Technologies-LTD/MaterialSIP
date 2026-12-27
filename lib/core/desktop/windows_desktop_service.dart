@@ -204,6 +204,19 @@ class WindowsDesktopService {
     }
   }
 
+  Future<void> playHangupTone({double? volume}) async {
+    if (!Platform.isWindows || !_attached) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('playHangupTone', {
+        'volume': volume ?? controller.settings.speakerVolume,
+      });
+    } on MissingPluginException {
+      // Ignore outside Windows host.
+    }
+  }
+
   Future<void> showMainWindow() async {
     if (!Platform.isWindows || !_attached) {
       return;
