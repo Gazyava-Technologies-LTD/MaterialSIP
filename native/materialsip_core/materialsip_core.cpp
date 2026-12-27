@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <locale>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -325,9 +326,28 @@ class SipCall : public pj::Call {
       }
     }
 
+    std::string codec_label = "audio";
+    for (unsigned i = 0; i < ci.media.size(); ++i) {
+      if (ci.media[i].type == PJMEDIA_TYPE_AUDIO &&
+          ci.media[i].status != PJSUA_CALL_MEDIA_NONE) {
+        try {
+          pj::StreamInfo si = getStreamInfo(i);
+          if (!si.codecName.empty()) {
+            codec_label = si.codecName;
+            if (si.codecClockRate > 0) {
+              codec_label += "/" + std::to_string(si.codecClockRate);
+            }
+          }
+        } catch (...) {
+        }
+        break;
+      }
+    }
+
     const std::string remote_num = ParseSipNumber(ci.remoteUri);
     const std::string remote_name = ParseSipDisplayName(ci.remoteUri);
     std::ostringstream oss;
+    oss.imbue(std::locale::classic());
     oss << "{\"type\":\"call_state\""
         << ",\"callId\":\"" << ci.id << "\""
         << ",\"state\":\"" << state << "\""
@@ -341,6 +361,7 @@ class SipCall : public pj::Call {
         << ",\"isInConference\":" << (is_in_conference_ ? "true" : "false")
         << ",\"isRecording\":" << (is_recording_ ? "true" : "false")
         << ",\"recordingPath\":\"" << JsonEscape(recording_path_) << "\""
+        << ",\"codec\":\"" << JsonEscape(codec_label) << "\""
         << "}";
     g_engine.EmitJson(oss.str());
   }
@@ -595,7 +616,7 @@ void StartAudioMeterThread() {
   g_engine.meter_thread = std::thread([]() {
     bool was_active = false;
     while (g_engine.meter_running.load()) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(120));
+      std::this_thread::sleep_for(std::chrono::milliseconds(60));
       if (!g_engine.meter_running.load()) {
         break;
       }
@@ -625,8 +646,8 @@ void StartAudioMeterThread() {
           unsigned tx_lvl = 0;  // bridge -> sound device (speaker output)
           unsigned rx_lvl = 0;  // sound device -> bridge (mic input)
           if (pjsua_conf_get_signal_level(0, &tx_lvl, &rx_lvl) == PJ_SUCCESS) {
-            out_norm = std::min(1.0, static_cast<double>(tx_lvl) / 180.0);
-            in_norm = std::min(1.0, static_cast<double>(rx_lvl) / 180.0);
+            out_norm = std::min(1.0, static_cast<double>(tx_lvl) / 140.0);
+            in_norm = std::min(1.0, static_cast<double>(rx_lvl) / 140.0);
             emit_sample = true;
           }
         }
@@ -634,6 +655,7 @@ void StartAudioMeterThread() {
 
       if (emit_sample) {
         std::ostringstream oss;
+        oss.imbue(std::locale::classic());
         oss << "{\"type\":\"audio_levels\",\"input\":" << in_norm
             << ",\"output\":" << out_norm << "}";
         g_engine.EmitJson(oss.str());

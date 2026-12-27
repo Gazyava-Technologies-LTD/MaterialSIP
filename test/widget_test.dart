@@ -4,6 +4,7 @@ import 'package:materialsip/app/app.dart';
 import 'package:materialsip/core/app_controller.dart';
 import 'package:materialsip/core/sip/demo_sip_engine.dart';
 import 'package:materialsip/core/storage/app_database.dart';
+import 'package:materialsip/features/common/expressive_widgets.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Future<(AppDatabase, DemoSipEngine, AppController)> _createHarness(
@@ -142,5 +143,31 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Keypad'), findsOneWidget);
+  });
+
+  testWidgets('AudioLevelBar renders non-zero height and proportional width',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 200,
+              child: AudioLevelBar(level: 0.5, color: Colors.green),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final barSize = tester.getSize(
+      find.descendant(
+        of: find.byType(AnimatedFractionallySizedBox),
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    expect(barSize.width, closeTo(100, 1.0));
+    expect(barSize.height, equals(8.0));
   });
 }

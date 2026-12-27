@@ -261,15 +261,18 @@ class AudioLevelBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: Container(
-        height: 6,
+        height: 8,
         color: scheme.surfaceContainerHighest,
         alignment: Alignment.centerLeft,
         child: AnimatedFractionallySizedBox(
           duration: disableAnim
               ? Duration.zero
-              : const Duration(milliseconds: 110),
+              : const Duration(milliseconds: 70),
           widthFactor: level.clamp(0.0, 1.0),
-          child: ColoredBox(color: color),
+          heightFactor: 1.0,
+          child: SizedBox.expand(
+            child: ColoredBox(color: color),
+          ),
         ),
       ),
     );

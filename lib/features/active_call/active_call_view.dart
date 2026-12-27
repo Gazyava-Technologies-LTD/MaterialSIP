@@ -357,7 +357,7 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                 ),
               ],
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // Expressive caller hero surface
               Expanded(
@@ -366,7 +366,7 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(16),
                         decoration: ShapeDecoration(
                           color: focused.isHeld
                               ? scheme.surfaceContainerHigh
@@ -383,33 +383,33 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                         child: Column(
                           children: [
                             Container(
-                              width: 72,
-                              height: 72,
+                              width: 56,
+                              height: 56,
                               decoration: ShapeDecoration(
                                 color: inConference
                                     ? scheme.tertiaryContainer
                                     : scheme.primaryContainer,
                                 shape: RoundedSuperellipseBorder(
                                   borderRadius:
-                                      BorderRadius.circular(tokens.radiusLg),
+                                      BorderRadius.circular(tokens.radiusMd),
                                 ),
                               ),
                               alignment: Alignment.center,
                               child: inConference
                                   ? Icon(
                                       Icons.groups_rounded,
-                                      size: 36,
+                                      size: 28,
                                       color: scheme.onTertiaryContainer,
                                     )
                                   : Text(
                                       avatarInitials(focused.displayTitle),
-                                      style: context.textTheme.headlineMedium
+                                      style: context.textTheme.headlineSmall
                                           ?.copyWith(
                                         color: scheme.onPrimaryContainer,
                                       ),
                                     ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             Text(
                               inConference
                                   ? l10n.callStateConference(confCalls.length)
@@ -551,7 +551,7 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                         ),
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
                       // Expressive 2x3 shape-morphing call controls grid
                       if (!_showKeypad)
@@ -559,9 +559,9 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                           crossAxisCount: 3,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          childAspectRatio: 1.08,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 1.22,
                           children: [
                             ExpressiveToggleControl(
                               icon: Icons.mic_none_rounded,
