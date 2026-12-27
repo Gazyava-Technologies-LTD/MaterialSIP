@@ -79,6 +79,7 @@
               libepoxy
               fontconfig
               dpkg
+              zstd
             ];
 
             shellHook = ''

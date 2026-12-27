@@ -31,6 +31,23 @@ flutter build windows --release
 
 ## Сборка под Linux
 
+### Универсальный портативный архив (`.tar.zst`)
+
+Подходит для публикации в GitHub Releases и запуска на любом Linux-дистрибутиве без пакетного менеджера (PJSIP 2.18 собирается статически и кладётся внутрь архива):
+
+```bash
+./scripts/build_tarball.sh                   # -> dist/materialsip-1.0.0-linux-<arch>.tar.zst (+ .sha256)
+./scripts/build_tarball.sh --format gz       # альтернативно .tar.gz (или --format xz)
+```
+
+Запуск и опциональная установка в меню приложений:
+
+```bash
+tar --zstd -xf dist/materialsip-1.0.0-linux-*.tar.zst
+./materialsip-1.0.0-linux-*/materialsip      # прямой портативный запуск
+./materialsip-1.0.0-linux-*/install.sh       # установка в ~/.local (или sudo ./install.sh --prefix /usr/local)
+```
+
 ### Debian / Ubuntu / Mint / Kali (`.deb`)
 
 Зависимости сборки:
