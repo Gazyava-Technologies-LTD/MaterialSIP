@@ -140,6 +140,11 @@ class PjsipFfiEngine implements SipEngine {
       }
       _initialized = true;
       final devices = await refreshAudioDevices();
+      await setAudioDevices(
+        inputId: settings.audioInputDeviceId,
+        outputId: settings.audioOutputDeviceId,
+        ringId: settings.audioRingDeviceId,
+      );
       _emit(
         _snapshot.copyWith(
           audioDevices: devices,

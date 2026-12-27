@@ -548,6 +548,33 @@ void ApplyCodecPriorities(const std::vector<std::string>& enabled) {
   }
 }
 
+int FindWasapiDefaultDevId(pj::AudDevManager& adm) {
+  try {
+    const pj::AudioDevInfoVector2 devs = adm.enumDev2();
+    for (const auto& d : devs) {
+      if (d.driver == "WASAPI" && d.name.find("Wave mapper") != std::string::npos) {
+        return d.id;
+      }
+    }
+  } catch (...) {
+  }
+  return -1;
+}
+
+void ApplyDefaultWasapiAudio(pj::AudDevManager& adm) {
+  const int wasapi_def = FindWasapiDefaultDevId(adm);
+  if (wasapi_def >= 0) {
+    try {
+      adm.setCaptureDev(wasapi_def);
+    } catch (...) {
+    }
+    try {
+      adm.setPlaybackDev(wasapi_def);
+    } catch (...) {
+    }
+  }
+}
+
 void EnsurePjThreadRegistered() {
   if (g_engine.endpoint && !g_engine.endpoint->libIsThreadRegistered()) {
     g_engine.endpoint->libRegisterThread("materialsip_dart");
@@ -621,6 +648,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     }
 
     g_engine.endpoint->libStart();
+    ApplyDefaultWasapiAudio(g_engine.endpoint->audDevManager());
     ApplyCodecPriorities(JsonGetStringArray(cfg, "codecs"));
     g_engine.initialized = true;
     return 0;
@@ -765,6 +793,9 @@ MSIP_API int32_t msip_command(const char* json_payload) {
 
       auto call = std::make_shared<SipCall>(*g_engine.account, PJSUA_INVALID_ID, "outgoing");
       pj::CallOpParam prm(true);
+      prm.opt.audioCount = 1;
+      prm.opt.videoCount = 0;
+      prm.opt.textCount = 0;
       call->makeCall(uri, prm);
       const int id = call->getId();
       if (id >= 0 && !call->is_disconnected_) {
@@ -934,13 +965,22 @@ MSIP_API int32_t msip_command(const char* json_payload) {
 
     if (action == "set_audio_devices") {
       pj::AudDevManager& adm = g_engine.endpoint->audDevManager();
+      const int wasapi_def = FindWasapiDefaultDevId(adm);
       const std::string in_id = JsonGetString(json, "inputId");
       const std::string out_id = JsonGetString(json, "outputId");
-      if (!in_id.empty() && in_id != "default") {
-        adm.setCaptureDev(std::atoi(in_id.c_str()));
+      if (!in_id.empty()) {
+        if (in_id == "default") {
+          if (wasapi_def >= 0) adm.setCaptureDev(wasapi_def);
+        } else {
+          adm.setCaptureDev(std::atoi(in_id.c_str()));
+        }
       }
-      if (!out_id.empty() && out_id != "default") {
-        adm.setPlaybackDev(std::atoi(out_id.c_str()));
+      if (!out_id.empty()) {
+        if (out_id == "default") {
+          if (wasapi_def >= 0) adm.setPlaybackDev(wasapi_def);
+        } else {
+          adm.setPlaybackDev(std::atoi(out_id.c_str()));
+        }
       }
       return 0;
     }
@@ -970,13 +1010,26 @@ MSIP_API char* msip_list_audio_devices(void) {
     pj::AudDevManager& adm = g_engine.endpoint->audDevManager();
     adm.refreshDevs();
     const pj::AudioDevInfoVector2 devs = adm.enumDev2();
+    bool has_wasapi = false;
+    for (const auto& d : devs) {
+      if (d.driver == "WASAPI") {
+        has_wasapi = true;
+        break;
+      }
+    }
     std::ostringstream oss;
     oss << "[{\"id\":\"default\",\"name\":\"Windows Default Audio\","
            "\"isInput\":true,\"isOutput\":true,\"isDefault\":true}";
     for (size_t i = 0; i < devs.size(); ++i) {
       const auto& d = devs[i];
+      if (has_wasapi && d.driver != "WASAPI") {
+        continue;
+      }
+      if (d.name.find("Wave mapper") != std::string::npos) {
+        continue;
+      }
       oss << ",{\"id\":\"" << d.id << "\""
-          << ",\"name\":\"" << JsonEscape(d.name + " (" + d.driver + ")") << "\""
+          << ",\"name\":\"" << JsonEscape(d.name) << "\""
           << ",\"isInput\":" << (d.inputCount > 0 ? "true" : "false")
           << ",\"isOutput\":" << (d.outputCount > 0 ? "true" : "false")
           << ",\"isDefault\":false}";
