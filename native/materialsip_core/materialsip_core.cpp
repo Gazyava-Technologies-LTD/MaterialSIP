@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -15,6 +16,7 @@
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -248,6 +250,8 @@ struct EngineState {
   float mic_volume = 0.85f;
   bool mic_boost = false;
   bool initialized = false;
+  std::atomic<bool> meter_running{false};
+  std::thread meter_thread;
 
   void SetCallback(msip_event_cb cb) {
     std::lock_guard<std::mutex> lock(callback_mutex);
@@ -364,8 +368,11 @@ class SipCall : public pj::Call {
             (ci.media[i].status == PJSUA_CALL_MEDIA_ACTIVE ||
              ci.media[i].status == PJSUA_CALL_MEDIA_REMOTE_HOLD)) {
           pj::AudioMedia call_med = getAudioMedia(static_cast<int>(i));
-          call_med.adjustRxLevel(g_engine.speaker_volume * 1.25f);
-          call_med.adjustTxLevel(g_engine.mic_volume *
+          // In pjsua2, adjustTxLevel scales audio FROM this call port INTO the
+          // conference bridge (remote voice -> speaker), while adjustRxLevel
+          // scales audio FROM the bridge INTO this call port (local mic -> remote).
+          call_med.adjustTxLevel(g_engine.speaker_volume * 1.25f);
+          call_med.adjustRxLevel(g_engine.mic_volume *
                                  (g_engine.mic_boost ? 1.8f : 1.15f));
           if (play != nullptr) {
             call_med.startTransmit(*play);
@@ -581,6 +588,71 @@ void EnsurePjThreadRegistered() {
   }
 }
 
+void StartAudioMeterThread() {
+  if (g_engine.meter_running.exchange(true)) {
+    return;
+  }
+  g_engine.meter_thread = std::thread([]() {
+    bool was_active = false;
+    while (g_engine.meter_running.load()) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(120));
+      if (!g_engine.meter_running.load()) {
+        break;
+      }
+
+      bool has_active = false;
+      bool emit_sample = false;
+      double out_norm = 0.0;
+      double in_norm = 0.0;
+      {
+        std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
+        if (!g_engine.initialized || !g_engine.endpoint) {
+          continue;
+        }
+        for (const auto& kv : g_engine.calls) {
+          if (kv.second && !kv.second->is_disconnected_) {
+            has_active = true;
+            break;
+          }
+        }
+        if (has_active) {
+          if (!g_engine.endpoint->libIsThreadRegistered()) {
+            try {
+              g_engine.endpoint->libRegisterThread("materialsip_meter");
+            } catch (...) {
+            }
+          }
+          unsigned tx_lvl = 0;  // bridge -> sound device (speaker output)
+          unsigned rx_lvl = 0;  // sound device -> bridge (mic input)
+          if (pjsua_conf_get_signal_level(0, &tx_lvl, &rx_lvl) == PJ_SUCCESS) {
+            out_norm = std::min(1.0, static_cast<double>(tx_lvl) / 180.0);
+            in_norm = std::min(1.0, static_cast<double>(rx_lvl) / 180.0);
+            emit_sample = true;
+          }
+        }
+      }
+
+      if (emit_sample) {
+        std::ostringstream oss;
+        oss << "{\"type\":\"audio_levels\",\"input\":" << in_norm
+            << ",\"output\":" << out_norm << "}";
+        g_engine.EmitJson(oss.str());
+      } else if (was_active && !has_active) {
+        g_engine.EmitJson(
+            "{\"type\":\"audio_levels\",\"input\":0.0,\"output\":0.0}");
+      }
+      was_active = has_active;
+    }
+  });
+}
+
+void StopAudioMeterThread() {
+  g_engine.meter_running.store(false);
+  if (g_engine.meter_thread.joinable()) {
+    g_engine.meter_thread.join();
+  }
+}
+
 }  // namespace
 
 extern "C" {
@@ -651,6 +723,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     ApplyDefaultWasapiAudio(g_engine.endpoint->audDevManager());
     ApplyCodecPriorities(JsonGetStringArray(cfg, "codecs"));
     g_engine.initialized = true;
+    StartAudioMeterThread();
     return 0;
   } catch (const pj::Error& e) {
     g_engine.EmitError("PJSIP init error: " + e.info());
@@ -663,6 +736,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
 }
 
 MSIP_API void msip_shutdown(void) {
+  StopAudioMeterThread();
   std::lock_guard<std::recursive_mutex> lock(g_engine.mutex);
   if (!g_engine.initialized) {
     return;
@@ -966,21 +1040,24 @@ MSIP_API int32_t msip_command(const char* json_payload) {
     if (action == "set_audio_devices") {
       pj::AudDevManager& adm = g_engine.endpoint->audDevManager();
       const int wasapi_def = FindWasapiDefaultDevId(adm);
+      const pj::AudioDevInfoVector2 devs = adm.enumDev2();
+      auto exists = [&](int id) {
+        for (const auto& d : devs) {
+          if (d.id == id) return true;
+        }
+        return false;
+      };
       const std::string in_id = JsonGetString(json, "inputId");
       const std::string out_id = JsonGetString(json, "outputId");
       if (!in_id.empty()) {
-        if (in_id == "default") {
-          if (wasapi_def >= 0) adm.setCaptureDev(wasapi_def);
-        } else {
-          adm.setCaptureDev(std::atoi(in_id.c_str()));
-        }
+        const int parsed = (in_id == "default") ? wasapi_def : std::atoi(in_id.c_str());
+        const int target = exists(parsed) ? parsed : wasapi_def;
+        if (target >= 0) adm.setCaptureDev(target);
       }
       if (!out_id.empty()) {
-        if (out_id == "default") {
-          if (wasapi_def >= 0) adm.setPlaybackDev(wasapi_def);
-        } else {
-          adm.setPlaybackDev(std::atoi(out_id.c_str()));
-        }
+        const int parsed = (out_id == "default") ? wasapi_def : std::atoi(out_id.c_str());
+        const int target = exists(parsed) ? parsed : wasapi_def;
+        if (target >= 0) adm.setPlaybackDev(target);
       }
       return 0;
     }

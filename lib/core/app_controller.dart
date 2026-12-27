@@ -169,6 +169,9 @@ class AppController extends ChangeNotifier {
     if (_dialInput == value) {
       return;
     }
+    if (value.length == _dialInput.length + 1 && value.startsWith(_dialInput)) {
+      onPlayDtmfTone?.call(value[value.length - 1]);
+    }
     _dialInput = value;
     notifyListeners();
   }
