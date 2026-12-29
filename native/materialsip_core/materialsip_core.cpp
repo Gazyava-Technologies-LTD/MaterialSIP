@@ -754,7 +754,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     }
     ep_cfg.logConfig.filename = std::string(log_dir) + "/materialsip_pjsip.log";
 #endif
-    ep_cfg.uaConfig.userAgent = "MaterialSIP/1.0";
+    ep_cfg.uaConfig.userAgent = "MaterialSIP/1.1";
     ep_cfg.uaConfig.maxCalls = 8;
 
     const std::string stun = JsonGetString(cfg, "stunServer");

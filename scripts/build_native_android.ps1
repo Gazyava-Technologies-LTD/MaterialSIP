@@ -216,7 +216,7 @@ foreach ($abi in $Abis) {
     Write-Host "[$abi] Using cached Oboe" -ForegroundColor Green
   }
 
-  # 3d. PJSIP (pjproject 2.18, static, MbedTLS + SRTP + Opus + Oboe + JNI + OpenSLES)
+  # 3d. PJSIP (pjproject 2.18, static, MbedTLS + SRTP + Opus + Oboe + JNI; OpenSL disabled due to double-destroy crash on Android 17)
   if (-not (Test-Path (Join-Path $pjInstall 'lib\cmake\Pj\PjConfig.cmake'))) {
     Write-Host "[$abi] Building pjproject $PjVersion..." -ForegroundColor Cyan
     $pjBuild = Join-Path $abiRoot 'pjproject-build'
@@ -243,7 +243,7 @@ foreach ($abi in $Abis) {
       '-DPJMEDIA_WITH_AUDIODEV_OBOE=ON',
       "-DOboe_ROOT=$depsCmake",
       '-DPJMEDIA_WITH_AUDIODEV_JNI=ON',
-      '-DPJMEDIA_WITH_AUDIODEV_OPENSL=ON',
+      '-DPJMEDIA_WITH_AUDIODEV_OPENSL=OFF',
       '-DCMAKE_C_FLAGS=-DPJ_JNI_HAS_JNI_ONLOAD=0'
     )
     Invoke-Checked $CmakeExe $pjArgs
