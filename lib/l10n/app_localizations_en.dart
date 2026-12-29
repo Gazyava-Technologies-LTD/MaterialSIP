@@ -449,7 +449,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsEnginePjsipMissing =>
-      'materialsip_core.dll not found — run scripts/build_native.ps1 or use Demo mode.';
+      'Native PJSIP library is not available in this build — rebuild native core or switch to Demo mode.';
 
   @override
   String get settingsThemeMode => 'Theme';

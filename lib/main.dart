@@ -26,6 +26,15 @@ Future<void> main() async {
   controller.onPlayHangupTone = () {
     desktopService.playHangupTone();
   };
+  controller.onEnsureAudioPermission = () {
+    return desktopService.ensureAudioPermission();
+  };
+  controller.onCallAudioModeChanged = (inCall, speakerphone) {
+    desktopService.setCallAudioMode(
+      inCall: inCall,
+      speakerphone: speakerphone,
+    );
+  };
 
   await controller.init();
   await desktopService.attach();

@@ -449,7 +449,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get settingsEnginePjsipMissing =>
-      'materialsip_core.dll nav atrasta — palaidiet scripts/build_native.ps1 vai izmantojiet Demo režīmu.';
+      'Natīvā PJSIP bibliotēka šajā būvējumā nav pieejama — pārbūvējiet natīvo kodolu vai izvēlieties Demo režīmu.';
 
   @override
   String get settingsThemeMode => 'Tēma';

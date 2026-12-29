@@ -231,6 +231,36 @@ class WindowsDesktopService {
     }
   }
 
+  Future<bool> ensureAudioPermission() async {
+    if (!Platform.isAndroid) {
+      return true;
+    }
+    try {
+      final granted =
+          await _channel.invokeMethod<bool>('ensureAudioPermission');
+      return granted ?? false;
+    } on MissingPluginException {
+      return true;
+    }
+  }
+
+  Future<void> setCallAudioMode({
+    required bool inCall,
+    required bool speakerphone,
+  }) async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<void>('setCallAudioMode', {
+        'inCall': inCall,
+        'speakerphone': speakerphone,
+      });
+    } on MissingPluginException {
+      // Ignore outside Android host.
+    }
+  }
+
   Future<void> showMainWindow() async {
     if (!_isSupportedDesktop || !_attached) {
       return;

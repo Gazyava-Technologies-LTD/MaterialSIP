@@ -449,7 +449,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsEnginePjsipMissing =>
-      'Библиотека materialsip_core.dll не найдена — запустите scripts/build_native.ps1 или выберите Демо-режим.';
+      'Нативная библиотека PJSIP недоступна в этой сборке — пересоберите нативное ядро или выберите Демо-режим.';
 
   @override
   String get settingsThemeMode => 'Тема';

@@ -142,7 +142,7 @@
   "settingsEngineMode": "SIP dzinējs",
   "settingsEnginePjsip": "PJSIP (natīvais)",
   "settingsEngineDemo": "Demo simulators",
-  "settingsEnginePjsipMissing": "materialsip_core.dll nav atrasta — palaidiet scripts/build_native.ps1 vai izmantojiet Demo režīmu.",
+  "settingsEnginePjsipMissing": "Natīvā PJSIP bibliotēka šajā būvējumā nav pieejama — pārbūvējiet natīvo kodolu vai izvēlieties Demo režīmu.",
   "settingsThemeMode": "Tēma",
   "settingsThemeSystem": "Sistēmas",
   "settingsThemeLight": "Gaišā",

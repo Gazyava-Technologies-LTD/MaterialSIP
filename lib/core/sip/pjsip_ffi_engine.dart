@@ -153,6 +153,7 @@ class PjsipFfiEngine implements SipEngine {
 
     final loaded = _loadLibrary();
     if (!loaded) {
+      _cachedSystemLibraryAvailable = false;
       _emit(
         _snapshot.copyWith(
           registrationStatus: RegistrationStatus.error,
@@ -162,6 +163,7 @@ class PjsipFfiEngine implements SipEngine {
       );
       return;
     }
+    _cachedSystemLibraryAvailable = true;
 
     _nativeCallback = NativeCallable<_EventCallbackNative>.listener(
       _onNativeEvent,
@@ -421,6 +423,17 @@ class PjsipFfiEngine implements SipEngine {
         _snapshot.copyWith(
           registrationStatus: RegistrationStatus.noAccount,
           clearActiveAccount: true,
+        ),
+      );
+      return;
+    }
+
+    if (!_initialized) {
+      _emit(
+        _snapshot.copyWith(
+          activeAccount: account,
+          registrationStatus: RegistrationStatus.error,
+          engineError: _snapshot.engineError ?? '$libraryFileName not found',
         ),
       );
       return;

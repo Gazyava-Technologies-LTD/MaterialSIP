@@ -1,10 +1,15 @@
 package io.github.cybertveu.materialsip
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.ToneGenerator
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,9 +17,25 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        private const val REQ_AUDIO_PERMISSION = 4201
+
+        init {
+            // Load native PJSIP core via JVM so JNI_OnLoad registers JavaVM* with PJSIP
+            // before Dart FFI opens libmaterialsip_core.so.
+            try {
+                System.loadLibrary("materialsip_core")
+            } catch (_: UnsatisfiedLinkError) {
+                // Safe fallback when built without native PJSIP libs (Demo mode).
+            }
+        }
+    }
+
     private val channelName = "com.materialsip/desktop"
     private var toneGenerator: ToneGenerator? = null
     private var toneVolume = -1
+    private var pendingPermissionResult: MethodChannel.Result? = null
+    private var callAudioActive = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -33,6 +54,15 @@ class MainActivity : FlutterActivity() {
                         playHangupTone(volume)
                         result.success(null)
                     }
+                    "ensureAudioPermission" -> {
+                        ensureAudioPermission(result)
+                    }
+                    "setCallAudioMode" -> {
+                        val inCall = call.argument<Boolean>("inCall") ?: false
+                        val speakerphone = call.argument<Boolean>("speakerphone") ?: false
+                        setCallAudioMode(inCall, speakerphone)
+                        result.success(null)
+                    }
                     "configureWindow",
                     "updateTray",
                     "showIncomingPopup",
@@ -42,6 +72,84 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun ensureAudioPermission(result: MethodChannel.Result) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            result.success(true)
+            return
+        }
+        pendingPermissionResult?.success(false)
+        pendingPermissionResult = result
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_AUDIO_PERMISSION)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        if (requestCode == REQ_AUDIO_PERMISSION) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(granted)
+            pendingPermissionResult = null
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    private fun setCallAudioMode(inCall: Boolean, speakerphone: Boolean) {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        callAudioActive = inCall
+        try {
+            if (inCall) {
+                am.mode = AudioManager.MODE_IN_COMMUNICATION
+                applySpeakerphoneRouting(am, speakerphone)
+            } else {
+                clearSpeakerphoneRouting(am)
+                am.mode = AudioManager.MODE_NORMAL
+            }
+        } catch (_: SecurityException) {
+            // Safe no-op if OEM policy denies audio routing change.
+        } catch (_: RuntimeException) {
+            // Safe no-op on broken audio HAL.
+        }
+    }
+
+    private fun applySpeakerphoneRouting(am: AudioManager, speakerphone: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val devices = am.availableCommunicationDevices
+            if (speakerphone) {
+                val spk = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (spk != null) {
+                    am.setCommunicationDevice(spk)
+                }
+            } else {
+                val preferred = devices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+                } ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+                if (preferred != null) {
+                    am.setCommunicationDevice(preferred)
+                } else {
+                    am.clearCommunicationDevice()
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = speakerphone
+        }
+    }
+
+    private fun clearSpeakerphoneRouting(am: AudioManager) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.clearCommunicationDevice()
+        } else {
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = false
+        }
     }
 
     private fun playDtmfTone(digit: String, volume: Double) {
@@ -122,6 +230,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (callAudioActive) {
+            setCallAudioMode(inCall = false, speakerphone = false)
+        }
+        pendingPermissionResult?.success(false)
+        pendingPermissionResult = null
         toneGenerator?.release()
         toneGenerator = null
         super.onDestroy()

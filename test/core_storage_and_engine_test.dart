@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:materialsip/core/app_controller.dart';
 import 'package:materialsip/core/models/sip_models.dart';
 import 'package:materialsip/core/sip/demo_sip_engine.dart';
+import 'package:materialsip/core/sip/pjsip_ffi_engine.dart';
 import 'package:materialsip/core/storage/app_database.dart';
 import 'package:materialsip/core/storage/windows_dpapi.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -229,6 +230,51 @@ void main() {
       await controller.hangupCall(outId!);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(hangupBeeps, 1);
+    });
+
+    test('triggers audio permission and call audio mode hooks on call lifecycle', () async {
+      var permChecks = 0;
+      final audioModes = <(bool, bool)>[];
+      controller.onEnsureAudioPermission = () async {
+        permChecks++;
+        return true;
+      };
+      controller.onCallAudioModeChanged = (inCall, speakerphone) {
+        audioModes.add((inCall, speakerphone));
+      };
+
+      final callId = await controller.dial('601');
+      expect(permChecks, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(audioModes, contains((true, false)));
+
+      controller.toggleSpeakerphone();
+      expect(controller.speakerphoneEnabled, isTrue);
+      expect(audioModes.last, (true, true));
+
+      await controller.hangupCall(callId!);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(controller.speakerphoneEnabled, isFalse);
+      expect(audioModes.last, (false, false));
+    });
+  });
+
+  group('PjsipFfiEngine guards', () {
+    test('does not get stuck in registering when uninitialized', () async {
+      final pjsip = PjsipFfiEngine();
+      const account = SipAccount(
+        id: 'acc-test',
+        label: 'Test',
+        server: '127.0.0.1:5061',
+        domain: '127.0.0.1:5061',
+        username: '100',
+        password: 'secret',
+        transport: SipTransport.tls,
+      );
+      await pjsip.registerAccount(account);
+      expect(pjsip.currentSnapshot.registrationStatus, RegistrationStatus.error);
+      expect(pjsip.currentSnapshot.engineError, isNotNull);
+      await pjsip.dispose();
     });
   });
 }

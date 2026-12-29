@@ -142,7 +142,7 @@
   "settingsEngineMode": "SIP-движок",
   "settingsEnginePjsip": "PJSIP (нативный)",
   "settingsEngineDemo": "Демо-симулятор",
-  "settingsEnginePjsipMissing": "Библиотека materialsip_core.dll не найдена — запустите scripts/build_native.ps1 или выберите Демо-режим.",
+  "settingsEnginePjsipMissing": "Нативная библиотека PJSIP недоступна в этой сборке — пересоберите нативное ядро или выберите Демо-режим.",
   "settingsThemeMode": "Тема",
   "settingsThemeSystem": "Системная",
   "settingsThemeLight": "Светлая",

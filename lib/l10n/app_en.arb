@@ -162,7 +162,7 @@
   "settingsEngineMode": "SIP backend",
   "settingsEnginePjsip": "PJSIP (Native)",
   "settingsEngineDemo": "Demo Simulator",
-  "settingsEnginePjsipMissing": "materialsip_core.dll not found — run scripts/build_native.ps1 or use Demo mode.",
+  "settingsEnginePjsipMissing": "Native PJSIP library is not available in this build — rebuild native core or switch to Demo mode.",
   "settingsThemeMode": "Theme",
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",

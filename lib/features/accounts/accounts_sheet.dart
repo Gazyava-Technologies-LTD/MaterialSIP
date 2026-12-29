@@ -259,10 +259,29 @@ class _AccountsManagerSheet extends StatelessWidget {
                                               : scheme.onSurface,
                                         ),
                                       ),
-                                      subtitle: Text(
-                                        '${account.sipUri} · ${account.transport.name.toUpperCase()}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      subtitle: Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              account.sipUri,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            '· ${account.transport.name.toUpperCase()}',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: context.textTheme.labelSmall
+                                                ?.copyWith(
+                                              color: account.isActive
+                                                  ? scheme.onSecondaryContainer
+                                                  : scheme.onSurfaceVariant,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       onTap: () => controller
                                           .selectActiveAccount(account.id),

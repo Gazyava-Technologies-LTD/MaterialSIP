@@ -952,7 +952,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsEnginePjsipMissing.
   ///
   /// In en, this message translates to:
-  /// **'materialsip_core.dll not found — run scripts/build_native.ps1 or use Demo mode.'**
+  /// **'Native PJSIP library is not available in this build — rebuild native core or switch to Demo mode.'**
   String get settingsEnginePjsipMissing;
 
   /// No description provided for @settingsThemeMode.

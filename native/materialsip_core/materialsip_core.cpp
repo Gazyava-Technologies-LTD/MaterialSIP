@@ -6,6 +6,11 @@
 #include <pjsua-lib/pjsua.h>
 #include <pjsua2.hpp>
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#include <jni.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -237,10 +242,30 @@ std::string ParseSipNumber(const std::string& uri) {
 class SipCall;
 class SipAccountImpl;
 
+#ifdef __ANDROID__
+class AndroidLogWriter : public pj::LogWriter {
+ public:
+  void write(const pj::LogEntry& entry) override {
+    int prio = ANDROID_LOG_DEBUG;
+    if (entry.level <= 1) {
+      prio = ANDROID_LOG_ERROR;
+    } else if (entry.level == 2) {
+      prio = ANDROID_LOG_WARN;
+    } else if (entry.level == 3) {
+      prio = ANDROID_LOG_INFO;
+    }
+    __android_log_print(prio, "MaterialSIP", "%s", entry.msg.c_str());
+  }
+};
+#endif
+
 struct EngineState {
   std::recursive_mutex mutex;
   std::mutex callback_mutex;
   msip_event_cb callback = nullptr;
+#ifdef __ANDROID__
+  std::unique_ptr<AndroidLogWriter> android_log_writer;
+#endif
   std::unique_ptr<pj::Endpoint> endpoint;
   std::unique_ptr<SipAccountImpl> account;
   std::map<int, std::shared_ptr<SipCall>> calls;
@@ -714,6 +739,11 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     if (const char* tmp = std::getenv("TEMP"); tmp != nullptr && tmp[0] != '\0') {
       ep_cfg.logConfig.filename = std::string(tmp) + "\\materialsip_pjsip.log";
     }
+#elif defined(__ANDROID__)
+    g_engine.android_log_writer = std::make_unique<AndroidLogWriter>();
+    ep_cfg.logConfig.writer = g_engine.android_log_writer.get();
+    ep_cfg.logConfig.level = 4;
+    ep_cfg.logConfig.consoleLevel = 0;
 #else
     const char* log_dir = std::getenv("XDG_RUNTIME_DIR");
     if (log_dir == nullptr || log_dir[0] == '\0') {
@@ -738,7 +768,7 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
 
     g_engine.endpoint->libInit(ep_cfg);
 
-    // UDP, TCP, and optional Windows Schannel TLS transports
+    // UDP, TCP, and TLS transports (Schannel on Windows, OpenSSL/MbedTLS on Linux/Android)
     {
       pj::TransportConfig tcfg;
       tcfg.port = 0;
@@ -756,6 +786,8 @@ MSIP_API int32_t msip_init(const char* config_json, msip_event_cb callback) {
     try {
       pj::TransportConfig tcfg;
       tcfg.port = 0;
+      tcfg.tlsConfig.verifyServer = false;
+      tcfg.tlsConfig.verifyClient = false;
       g_engine.tls_transport =
           g_engine.endpoint->transportCreate(PJSIP_TRANSPORT_TLS, tcfg);
     } catch (...) {
@@ -792,6 +824,9 @@ MSIP_API void msip_shutdown(void) {
       g_engine.endpoint->libDestroy();
       g_engine.endpoint.reset();
     }
+#ifdef __ANDROID__
+    g_engine.android_log_writer.reset();
+#endif
   } catch (...) {
   }
   g_engine.SetCallback(nullptr);
@@ -1199,5 +1234,12 @@ MSIP_API void msip_free_string(char* str) {
     std::free(str);
   }
 }
+
+#ifdef __ANDROID__
+MSIP_API JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
+  pj_jni_set_jvm(vm);
+  return JNI_VERSION_1_4;
+}
+#endif
 
 }  // extern "C"

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -178,6 +179,20 @@ class _ActiveCallStageState extends State<ActiveCallStage> {
                       ),
                     ),
                   const SizedBox(width: 8),
+                  if (Platform.isAndroid) ...[
+                    widget.controller.speakerphoneEnabled
+                        ? IconButton.filled(
+                            tooltip: l10n.audioSpeaker,
+                            onPressed: widget.controller.toggleSpeakerphone,
+                            icon: const Icon(Icons.volume_up_rounded),
+                          )
+                        : IconButton.filledTonal(
+                            tooltip: l10n.audioSpeaker,
+                            onPressed: widget.controller.toggleSpeakerphone,
+                            icon: const Icon(Icons.volume_down_rounded),
+                          ),
+                    const SizedBox(width: 6),
+                  ],
                   IconButton.filledTonal(
                     tooltip: l10n.actionAddCall,
                     onPressed: () => _openAddCallDialog(context),

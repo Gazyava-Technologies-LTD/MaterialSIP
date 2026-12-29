@@ -42,6 +42,18 @@ if(WIN32)
     iphlpapi
     avrt
   )
+elseif(ANDROID)
+  target_link_libraries(materialsip_core PRIVATE
+    log
+    android
+    OpenSLES
+    ${CMAKE_DL_LIBS}
+    m
+  )
+  # Android 15+ 16 KB page-size alignment requirement.
+  target_link_options(materialsip_core PRIVATE
+    -Wl,-z,max-page-size=16384
+  )
 elseif(UNIX)
   find_package(Threads REQUIRED)
   target_link_libraries(materialsip_core PRIVATE
@@ -51,12 +63,19 @@ elseif(UNIX)
   )
 endif()
 
-add_executable(materialsip_core_smoke smoke_test.cpp)
-target_link_libraries(materialsip_core_smoke PRIVATE materialsip_core)
-if(UNIX AND NOT APPLE)
-  set_target_properties(materialsip_core_smoke PROPERTIES
-    BUILD_RPATH "$ORIGIN"
-  )
+set(_msip_build_smoke_default ON)
+if(ANDROID)
+  set(_msip_build_smoke_default OFF)
+endif()
+option(MATERIALSIPS_BUILD_SMOKE "Build native C++ smoke test executable" ${_msip_build_smoke_default})
+if(MATERIALSIPS_BUILD_SMOKE)
+  add_executable(materialsip_core_smoke smoke_test.cpp)
+  target_link_libraries(materialsip_core_smoke PRIVATE materialsip_core)
+  if(UNIX AND NOT APPLE)
+    set_target_properties(materialsip_core_smoke PROPERTIES
+      BUILD_RPATH "$ORIGIN"
+    )
+  endif()
 endif()
 
 include(GNUInstallDirs)

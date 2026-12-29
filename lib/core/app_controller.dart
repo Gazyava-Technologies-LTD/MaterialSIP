@@ -38,6 +38,7 @@ class AppController extends ChangeNotifier {
   bool _disposed = false;
   String _dialInput = '';
   bool _callStageMinimized = false;
+  bool _speakerphoneEnabled = false;
 
   /// Optional desktop integration hook notified when registration/call status changes.
   void Function(SipSnapshot snapshot)? onSnapshotUpdated;
@@ -47,6 +48,12 @@ class AppController extends ChangeNotifier {
 
   /// Optional call hangup tone hook (MicroSIP-style 1200 Hz beep on disconnect).
   void Function()? onPlayHangupTone;
+
+  /// Optional mobile audio permission hook invoked before starting or answering a call.
+  Future<bool> Function()? onEnsureAudioPermission;
+
+  /// Optional mobile call audio mode hook (MODE_IN_COMMUNICATION + speakerphone routing).
+  void Function(bool inCall, bool speakerphone)? onCallAudioModeChanged;
 
   static SipEngine _defaultEngineFactory(SipEngineMode mode) {
     return switch (mode) {
@@ -63,6 +70,7 @@ class AppController extends ChangeNotifier {
   SipSnapshot get snapshot => _engine?.currentSnapshot ?? _snapshot;
   String get dialInput => _dialInput;
   bool get callStageMinimized => _callStageMinimized;
+  bool get speakerphoneEnabled => _speakerphoneEnabled;
   Color? get windowsAccentColor => _windowsAccent;
 
   bool get isNativePjsipAvailable => PjsipFfiEngine.isNativeLibraryAvailable();
@@ -114,6 +122,11 @@ class AppController extends ChangeNotifier {
       final hasLive = snap.liveCalls.isNotEmpty;
       if (!hadLive && hasLive) {
         _callStageMinimized = false;
+        onCallAudioModeChanged?.call(true, _speakerphoneEnabled);
+      } else if (hadLive && !hasLive) {
+        _callStageMinimized = false;
+        _speakerphoneEnabled = false;
+        onCallAudioModeChanged?.call(false, false);
       } else if (!hasLive) {
         _callStageMinimized = false;
       }
@@ -223,6 +236,9 @@ class AppController extends ChangeNotifier {
     if (trimmed.isEmpty) {
       return null;
     }
+    if (onEnsureAudioPermission != null) {
+      await onEnsureAudioPermission!();
+    }
     final resolvedName =
         (displayName != null && displayName.isNotEmpty)
             ? displayName
@@ -246,8 +262,20 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> answerCall(String callId) async {
+    if (onEnsureAudioPermission != null) {
+      await onEnsureAudioPermission!();
+    }
     _callStageMinimized = false;
     await _engine?.answerCall(callId);
+    notifyListeners();
+  }
+
+  void toggleSpeakerphone() {
+    _speakerphoneEnabled = !_speakerphoneEnabled;
+    onCallAudioModeChanged?.call(
+      snapshot.liveCalls.isNotEmpty,
+      _speakerphoneEnabled,
+    );
     notifyListeners();
   }
 
